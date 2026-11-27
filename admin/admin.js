@@ -276,12 +276,9 @@
       <label>Опис українською<textarea name="description_ua">${escapeHtml(project?.description_ua || '')}</textarea></label>
       <label>Опис англійською<textarea name="description_en">${escapeHtml(project?.description_en || '')}</textarea></label>
       <label>Обкладинка з медіатеки <small>лише фото</small><select name="cover_asset_id"><option value="">Не обрано</option>${coverOptions}</select></label>
-      <label>Або завантажити нову обкладинку <small>лише фото</small><input name="cover_file" type="file" accept="image/*"><small>Обкладинка автоматично потрапить у Cloudinary і медіатеку.</small></label>
-      <label>Додати фото та відео до проєкту<input name="project_files" type="file" accept="image/*,video/*" multiple><small>Можна вибрати одразу кілька файлів. Фото потраплять у роботи, відео — у відеорозділ проєкту.</small></label>
-      <div class="check-row project-gallery-options">
-        <label><input name="also_static" type="checkbox"> Також додати фото в AI Static Creatives</label>
-        <label><input name="also_video" type="checkbox"> Також додати відео в AI Video</label>
-      </div>
+      <label class="upload-zone" data-dropzone>Або завантажити нову обкладинку <small>Перетягніть одне фото сюди або виберіть файл.</small><input name="cover_file" type="file" accept="image/*"><small>Обкладинка автоматично потрапить у Cloudinary і медіатеку.</small></label>
+      <label class="upload-zone" data-dropzone>Додати фото та відео до проєкту<small>Перетягніть файли сюди або виберіть їх з комп'ютера.</small><input name="project_files" type="file" accept="image/*,video/*" multiple></label>
+      <div class="pending-files" data-pending-files hidden></div>
       <div class="check-row"><label><input name="published" type="checkbox" ${project?.published !== false ? 'checked' : ''}> Опубліковано</label><label><input name="featured" type="checkbox" ${project?.featured ? 'checked' : ''}> На головній</label></div>
       ${project ? projectMediaEditor(project) : ''}`;
   }
@@ -316,11 +313,46 @@
     refreshIcons();
   }
 
-  async function addFilesToProject(projectId, files, projectName, galleryOptions) {
+  const pendingFiles = new WeakMap();
+
+  function queueProjectFiles(input, files) {
+    const entries = pendingFiles.get(input) || [];
+    entries.push(...files.map(file => ({ file, addToGallery: false })));
+    pendingFiles.set(input, entries);
+    renderPendingFiles(input);
+  }
+
+  function renderPendingFiles(input) {
+    const list = input.closest('form').querySelector('[data-pending-files]');
+    const entries = pendingFiles.get(input) || [];
+    list.hidden = !entries.length;
+    list.innerHTML = entries.map(({file, addToGallery}, index) => `
+      <div class="pending-file">
+        <span class="pending-file-name">${escapeHtml(file.name)}</span>
+        <button type="button" data-remove-pending="${index}" aria-label="Прибрати файл: ${escapeHtml(file.name)}">×</button>
+        <label><input type="checkbox" data-publish-pending="${index}" ${addToGallery ? 'checked' : ''}>
+        Також додати в ${file.type.startsWith('video/') ? 'AI Video' : 'AI Static Creatives'}</label>
+      </div>`).join('');
+  }
+
+  function acceptUploadFiles(input, files) {
+    const accepted = input.accept.split(',').map(type => type.trim().replace(/\*$/, ''));
+    if (!input.multiple && files.length !== 1) {
+      showToast('Для цього поля оберіть один файл.', true);
+      return false;
+    }
+    if (files.some(file => !file.size || !accepted.some(type => file.type.startsWith(type)))) {
+      showToast('Оберіть непорожній файл потрібного типу: фото або відео, залежно від поля.', true);
+      return false;
+    }
+    return true;
+  }
+
+  async function addFilesToProject(projectId, files, projectName) {
     const addedPerSection = { works: 0, video: 0 };
     const addedToGallery = { static: 0, video: 0 };
     for (let index = 0; index < files.length; index += 1) {
-      const file = files[index];
+      const { file, addToGallery } = files[index];
       if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
         throw new Error(`Файл ${file.name} не є зображенням або відео.`);
       }
@@ -347,7 +379,6 @@
       if (error) throw error;
 
       const galleryType = asset.media_type === 'video' ? 'video' : 'static';
-      const addToGallery = galleryType === 'video' ? galleryOptions.video : galleryOptions.static;
       const alreadyPlaced = state.gallery.some(item => item.asset_id === asset.id && item.gallery_type === galleryType);
       if (addToGallery && !alreadyPlaced) {
         const existingOrders = state.gallery
@@ -401,6 +432,8 @@
     const kind = formData.get('kind');
     const id = formData.get('id');
     if (kind === 'project') {
+      const input = $('#edit-form [name="project_files"]');
+      const projectFiles = (pendingFiles.get(input) || []).map(entry => ({ ...entry }));
       let coverAssetId = formData.get('cover_asset_id');
       const coverFile = formData.get('cover_file');
       if (coverFile?.size) {
@@ -430,12 +463,8 @@
       const { error } = await request;
       if (error) throw error;
       if (id) await saveProjectMediaChanges();
-      const projectFiles = formData.getAll('project_files').filter(file => file?.size);
       if (projectFiles.length) {
-        await addFilesToProject(projectId, projectFiles, payload.name_ua, {
-          static: formData.has('also_static'),
-          video: formData.has('also_video')
-        });
+        await addFilesToProject(projectId, projectFiles, payload.name_ua);
       }
     } else {
       const payload = {
@@ -554,17 +583,72 @@
       return;
     }
     $('#add-type').value = state.view;
+    setAddFileType(state.view);
     $('#add-category-options').innerHTML = categoryOptions(state.view);
     $('#add-dialog').showModal();
     refreshIcons();
   });
-  $('#add-type').addEventListener('change', event => { $('#add-category-options').innerHTML = categoryOptions(event.target.value); });
+  function setAddFileType(type) {
+    const input = $('#add-file');
+    input.accept = type === 'video' ? 'video/*' : 'image/*';
+    if (input.files[0] && !input.files[0].type.startsWith(input.accept.slice(0, -1))) input.value = '';
+  }
+  $('#add-type').addEventListener('change', event => {
+    $('#add-category-options').innerHTML = categoryOptions(event.target.value);
+    setAddFileType(event.target.value);
+  });
+  document.addEventListener('change', event => {
+    const input = event.target;
+    if (input.matches('[data-publish-pending]')) {
+      const picker = input.closest('form').elements.project_files;
+      pendingFiles.get(picker)[Number(input.dataset.publishPending)].addToGallery = input.checked;
+    } else if (input.matches('[data-dropzone] input[type="file"]') && input.files.length) {
+      const files = [...input.files];
+      if (!acceptUploadFiles(input, files)) input.value = '';
+      else if (input.name === 'project_files') {
+        queueProjectFiles(input, files);
+        input.value = '';
+      }
+    }
+  });
+  document.addEventListener('dragover', event => {
+    if (!event.dataTransfer?.types.includes('Files') || !$('dialog[open]')) return;
+    event.preventDefault();
+    const zone = event.target.closest('dialog[open] [data-dropzone]');
+    const active = $('dialog[open] .upload-zone.is-dragover');
+    if (active !== zone) active?.classList.remove('is-dragover');
+    zone?.classList.add('is-dragover');
+    event.dataTransfer.dropEffect = zone ? 'copy' : 'none';
+  });
+  document.addEventListener('dragleave', event => {
+    const zone = event.target.closest('[data-dropzone]');
+    if (zone && !zone.contains(event.relatedTarget)) zone.classList.remove('is-dragover');
+  });
+  document.addEventListener('drop', event => {
+    if (!event.dataTransfer?.types.includes('Files') || !$('dialog[open]')) return;
+    event.preventDefault();
+    const zone = event.target.closest('dialog[open] [data-dropzone]');
+    $('dialog[open] .upload-zone.is-dragover')?.classList.remove('is-dragover');
+    if (!zone) return;
+    const input = zone.querySelector('input[type="file"]');
+    const files = [...event.dataTransfer.files];
+    if (!files.length || !acceptUploadFiles(input, files)) return;
+    if (input.name === 'project_files') queueProjectFiles(input, files);
+    else input.files = event.dataTransfer.files;
+  });
   document.addEventListener('click', event => {
     const closeButton = event.target.closest('[data-close-dialog]');
     if (closeButton) closeButton.closest('dialog')?.close();
   });
 
   $('#edit-fields').addEventListener('click', event => {
+    const remove = event.target.closest('[data-remove-pending]');
+    if (remove) {
+      const picker = remove.closest('form').elements.project_files;
+      pendingFiles.get(picker).splice(Number(remove.dataset.removePending), 1);
+      renderPendingFiles(picker);
+      return;
+    }
     const button = event.target.closest('[data-project-media-action]');
     if (!button) return;
     const row = button.closest('.project-media-item');

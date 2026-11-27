@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./admin.css">
   <link rel="stylesheet" href="./admin-fixes.css">
-  <link rel="stylesheet" href="./admin-upload.css">
+  <link rel="stylesheet" href="./admin-upload.css?v=20261128">
 </head>
 <body>
   <main id="login-view" class="login-shell">
@@ -79,7 +79,7 @@
       <div class="dialog-head"><div><p class="eyebrow">Нова робота</p><h2>Додати роботу</h2></div><button class="icon-btn" type="button" data-close-dialog aria-label="Закрити"><i data-lucide="x"></i></button></div>
       <div class="edit-fields">
         <label>Розділ<select id="add-type"><option value="static">Static</option><option value="video">Video</option></select></label>
-        <label>Файл з комп'ютера<input id="add-file" type="file" accept="image/*,video/*"></label>
+        <label class="upload-zone" data-dropzone>Файл з комп'ютера<small>Перетягніть файл сюди або виберіть його.</small><input id="add-file" type="file" accept="image/*"></label>
         <p class="field-divider"><span>або</span></p>
         <label>Готове посилання Cloudinary <small>необов'язково</small><input id="add-url" type="url" placeholder="https://res.cloudinary.com/..."></label>
         <label>Назва<input id="add-title" type="text" required></label>
@@ -94,6 +94,6 @@
   <script src="../assets/vendor/supabase.js"></script>
   <script src="../assets/vendor/lucide.js"></script>
   <script src="../assets/js/supabase-config.js"></script>
-  <script src="./admin.js"></script>
+  <script src="./admin.js?v=20261128"></script>
 </body>
 </html>
