@@ -237,6 +237,7 @@
   };
 
   const emptySectionOrders = () => ({ before: 0, process: 0, works: 0, video: 0 });
+  const canPublishProjectSection = section => section === 'works' || section === 'video';
   const sectionOptions = (section, mediaType) => {
     const sections = mediaType === 'video'
       ? [['video', 'Відео']]
@@ -265,7 +266,7 @@
             <label>Назва англійською<input data-field="title_en" value="${escapeHtml(item.title_en)}"></label>
             <label>Підпис українською<textarea data-field="caption_ua">${escapeHtml(item.caption_ua)}</textarea></label>
             <label>Підпис англійською<textarea data-field="caption_en">${escapeHtml(item.caption_en)}</textarea></label>
-            ${asset && !asset.archived && !inGallery ? `<div class="check-row"><label><input type="checkbox" data-add-existing-gallery> Також додати в ${galleryType === 'video' ? 'AI Video' : 'AI Static Creatives'}</label></div>` : ''}
+            ${asset && !asset.archived && !inGallery ? `<div class="check-row"><label><input type="checkbox" data-add-existing-gallery ${canPublishProjectSection(item.section) ? '' : 'disabled'}> Також додати в ${galleryType === 'video' ? 'AI Video' : 'AI Static Creatives'}</label></div>` : ''}
           </div>
           <div class="project-media-actions">
             <button type="button" data-project-media-action="up" title="Вище"><i data-lucide="arrow-up"></i></button>
@@ -351,7 +352,7 @@
         <span class="pending-file-name">${escapeHtml(file.name)}</span>
         <button type="button" data-remove-pending="${index}" aria-label="Прибрати файл: ${escapeHtml(file.name)}">×</button>
         ${file.type.startsWith('video/') ? '' : `<label>Розділ<select data-section-pending="${index}">${sectionOptions(section, 'image')}</select></label>`}
-        <label><input type="checkbox" data-publish-pending="${index}" ${addToGallery ? 'checked' : ''}>
+        <label><input type="checkbox" data-publish-pending="${index}" ${addToGallery ? 'checked' : ''} ${canPublishProjectSection(section) ? '' : 'disabled'}>
         Також додати в ${file.type.startsWith('video/') ? 'AI Video' : 'AI Static Creatives'}</label>
       </div>`).join('');
   }
@@ -413,7 +414,7 @@
       }, { onConflict: 'project_id,asset_id,section' });
       if (error) throw error;
 
-      if (addToGallery) await publishToGallery(asset, { title_ua: title, title_en: title });
+      if (addToGallery && canPublishProjectSection(section)) await publishToGallery(asset, { title_ua: title, title_en: title });
     }
   }
 
@@ -438,7 +439,7 @@
         caption_en: row.querySelector('[data-field="caption_en"]').value.trim(),
         sort_order: sectionOrders[section]++
       };
-      if (row.querySelector('[data-add-existing-gallery]')?.checked) {
+      if (canPublishProjectSection(section) && row.querySelector('[data-add-existing-gallery]')?.checked) {
         const { title_ua, title_en, caption_ua, caption_en } = payload;
         toPublish.push([row.dataset.assetId, { title_ua, title_en, caption_ua, caption_en }]);
       }
@@ -654,7 +655,17 @@
       input.value = '';
     } else if (input.matches('[data-section-pending]')) {
       const picker = input.closest('form').elements.project_files;
-      pendingFiles.get(picker)[Number(input.dataset.sectionPending)].section = input.value;
+      const entry = pendingFiles.get(picker)[Number(input.dataset.sectionPending)];
+      entry.section = input.value;
+      const checkbox = input.closest('.pending-file').querySelector('[data-publish-pending]');
+      checkbox.disabled = !canPublishProjectSection(entry.section);
+      if (checkbox.disabled) entry.addToGallery = checkbox.checked = false;
+    } else if (input.matches('.project-media-item [data-field="section"]')) {
+      const checkbox = input.closest('.project-media-item').querySelector('[data-add-existing-gallery]');
+      if (checkbox) {
+        checkbox.disabled = !canPublishProjectSection(input.value);
+        if (checkbox.disabled) checkbox.checked = false;
+      }
     } else if (input.matches('[data-publish-pending]')) {
       const picker = input.closest('form').elements.project_files;
       pendingFiles.get(picker)[Number(input.dataset.publishPending)].addToGallery = input.checked;
