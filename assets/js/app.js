@@ -138,24 +138,26 @@ function packGrid(grid){
   packedLayouts.get(grid)?.disconnect();
   const cards=Array.from(grid.children).filter(card=>card.matches('.shot,.project-card,.video-card'));
   grid.classList.toggle('packed-grid',cards.length>0);
-  if(!cards.length){grid.style.removeProperty('height');return}
+  if(!cards.length)return;
   let frame=0;
   function layout(){
     if(!grid.clientWidth)return;
     const styles=getComputedStyle(grid);
     const columns=Number(styles.getPropertyValue('--packed-columns'));
     const gap=parseFloat(styles.getPropertyValue('--packed-gap'));
-    const stride=(grid.clientWidth+gap)/columns;
+    const rowSize=parseFloat(styles.getPropertyValue('--packed-row'));
+    if(!columns||!rowSize)return;
     const bottoms=Array(columns).fill(0);
     const sizes=cards.map(card=>card.offsetHeight);
     cards.forEach((card,index)=>{
       if(!sizes[index])return;
       const column=bottoms.indexOf(Math.min(...bottoms));
-      card.style.setProperty('--packed-top',bottoms[column]+'px');
-      card.style.setProperty('--packed-left',column*stride+'px');
-      bottoms[column]+=sizes[index]+gap;
+      const span=Math.ceil(sizes[index]/rowSize);
+      card.style.setProperty('--packed-column',column+1);
+      card.style.setProperty('--packed-start',bottoms[column]+1);
+      card.style.setProperty('--packed-span',span);
+      bottoms[column]+=span+Math.ceil(gap/rowSize);
     });
-    grid.style.height=Math.max(0,Math.max(...bottoms)-gap)+'px';
   }
   const observer=new ResizeObserver(()=>{
     if(!frame)frame=requestAnimationFrame(()=>{frame=0;layout()});
