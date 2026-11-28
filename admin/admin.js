@@ -22,23 +22,12 @@
     'Seedream 5.0', 'Seedream 5.5', 'Seedance 2.0', 'Seedance 2.5',
     'Kling', 'Photoshop', 'Canva'
   ];
-  const categorySets = {
-    static: [
-      ['product', 'Товарка'], ['beauty', 'Beauty'], ['fashion', 'Fashion / Білизна'],
-      ['furniture', 'Меблі'], ['jewelry', 'Ювелірка'], ['seasonal', 'Сезонні'],
-      ['ads', 'Рекламні'], ['cinematic', 'Cinematic']
-    ],
-    video: [
-      ['ads', 'Рекламні'], ['creative', 'Креативні'], ['fashion', 'Fashion'],
-      ['seasonal', 'Сезонні'], ['beauty', 'Beauty'], ['jewelry', 'Ювелірка'],
-      ['animation', 'Анімація'], ['influencer', 'AI Інфлюенсер'], ['avatar', 'AI Аватар']
-    ]
-  };
+  const portfolioCategories = window.OWLINA_CATEGORIES || [];
 
   const escapeHtml = (value = '') => String(value).replace(/[&<>'"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[ch]));
   const fileName = (url = '') => decodeURIComponent(url.split('/').pop() || url).replace(/\?.*$/, '');
-  const categoryOptions = (type, selected = []) => (categorySets[type] || []).map(([id, label]) =>
-    `<label><input type="checkbox" name="categories" value="${id}" ${selected.includes(id) ? 'checked' : ''}>${label}</label>`
+  const categoryOptions = (name, selected = []) => portfolioCategories.map(([id, label]) =>
+    `<label><input type="checkbox" name="${name}" value="${id}" ${selected.includes(id) ? 'checked' : ''}>${label}</label>`
   ).join('');
   const posterFor = (asset) => {
     if (!asset) return '';
@@ -266,6 +255,8 @@
       <div class="project-media-list">${items.map(item => {
         const asset = assets.get(item.asset_id);
         const isImage = asset?.media_type === 'image';
+        const galleryType = asset?.media_type === 'video' ? 'video' : 'static';
+        const inGallery = state.gallery.some(entry => entry.asset_id === item.asset_id && entry.gallery_type === galleryType);
         return `<article class="project-media-item" data-project-media-id="${item.id}" data-asset-id="${item.asset_id}" data-removed="false">
           <img src="${escapeHtml(posterFor(asset))}" alt="" loading="lazy">
           <div class="project-media-fields">
@@ -274,6 +265,7 @@
             <label>Назва англійською<input data-field="title_en" value="${escapeHtml(item.title_en)}"></label>
             <label>Підпис українською<textarea data-field="caption_ua">${escapeHtml(item.caption_ua)}</textarea></label>
             <label>Підпис англійською<textarea data-field="caption_en">${escapeHtml(item.caption_en)}</textarea></label>
+            ${asset && !asset.archived && !inGallery ? `<div class="check-row"><label><input type="checkbox" data-add-existing-gallery> Також додати в ${galleryType === 'video' ? 'AI Video' : 'AI Static Creatives'}</label></div>` : ''}
           </div>
           <div class="project-media-actions">
             <button type="button" data-project-media-action="up" title="Вище"><i data-lucide="arrow-up"></i></button>
@@ -301,6 +293,7 @@
         ${projectToolPresets.map(tool => `<option value="${escapeHtml(tool)}">${escapeHtml(tool)}</option>`).join('')}
       </select></label>
       <label>Інструменти проєкту <small>можна вписати свої через кому або з нового рядка</small><textarea name="tools" rows="2" placeholder="Photoshop, Kling, CapCut">${escapeHtml((project?.tools || []).join(', '))}</textarea></label>
+      <fieldset class="category-field"><legend>Ніші проєкту</legend><div class="category-options">${categoryOptions('niches', project?.niches || [])}</div><small class="project-media-help">Ніші застосовуються до матеріалів проєкту, доданих до AI Static Creatives або AI Video.</small></fieldset>
       <label>Обкладинка з медіатеки <small>лише фото</small><select name="cover_asset_id"><option value="">Не обрано</option>${coverOptions}</select></label>
       <label class="upload-zone" data-dropzone>Або завантажити нову обкладинку <small>Перетягніть одне фото сюди або виберіть файл.</small><input name="cover_file" type="file" accept="image/*"><small>Обкладинка автоматично потрапить у Cloudinary і медіатеку.</small></label>
       <label class="upload-zone" data-dropzone>Додати фото та відео до проєкту<small>Перетягніть файли сюди або виберіть їх з комп'ютера.</small><input name="project_files" type="file" accept="image/*,video/*" multiple></label>
@@ -334,7 +327,7 @@
       <label>Підпис українською<textarea name="caption_ua">${escapeHtml(item.caption_ua)}</textarea></label>
       <label>Підпис англійською<textarea name="caption_en">${escapeHtml(item.caption_en)}</textarea></label>
       ${item.gallery_type === 'video' ? videoPosterField(Boolean(assetMap().get(item.asset_id)?.poster_url)) : ''}
-      <fieldset class="category-field"><legend>Категорії</legend><div class="category-options">${categoryOptions(item.gallery_type, item.categories || [])}</div></fieldset>
+      <fieldset class="category-field"><legend>Категорії</legend><div class="category-options">${categoryOptions('categories', item.categories || [])}</div></fieldset>
       <div class="check-row"><label><input name="published" type="checkbox" ${item.published ? 'checked' : ''}> Видима</label><label><input name="featured" type="checkbox" ${item.featured ? 'checked' : ''}> На головній</label></div>`;
     $('#edit-dialog').showModal();
     refreshIcons();
@@ -376,8 +369,29 @@
     return true;
   }
 
-  async function addFilesToProject(projectId, files, projectName, sectionOrders) {
-    const addedToGallery = { static: 0, video: 0 };
+  function projectGalleryPublisher() {
+    const placed = new Set(state.gallery.map(item => `${item.asset_id}:${item.gallery_type}`));
+    const orders = { static: 0, video: 0 };
+    for (const item of state.gallery) orders[item.gallery_type] = Math.max(orders[item.gallery_type], item.sort_order + 1);
+    return async (asset, captions) => {
+      const galleryType = asset.media_type === 'video' ? 'video' : 'static';
+      const key = `${asset.id}:${galleryType}`;
+      if (placed.has(key)) return;
+      const { error } = await client.from('gallery_items').upsert({
+        asset_id: asset.id,
+        gallery_type: galleryType,
+        ...captions,
+        categories: [],
+        sort_order: orders[galleryType]++,
+        published: true,
+        featured: false
+      }, { onConflict: 'asset_id,gallery_type', ignoreDuplicates: true });
+      if (error) throw error;
+      placed.add(key);
+    };
+  }
+
+  async function addFilesToProject(projectId, files, projectName, sectionOrders, publishToGallery) {
     for (let index = 0; index < files.length; index += 1) {
       const { file, section, addToGallery } = files[index];
       if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
@@ -399,30 +413,11 @@
       }, { onConflict: 'project_id,asset_id,section' });
       if (error) throw error;
 
-      const galleryType = asset.media_type === 'video' ? 'video' : 'static';
-      const alreadyPlaced = state.gallery.some(item => item.asset_id === asset.id && item.gallery_type === galleryType);
-      if (addToGallery && !alreadyPlaced) {
-        const existingOrders = state.gallery
-          .filter(item => item.gallery_type === galleryType)
-          .map(item => item.sort_order);
-        const galleryOrder = Math.max(-1, ...existingOrders) + 1 + addedToGallery[galleryType];
-        addedToGallery[galleryType] += 1;
-        const { error: galleryError } = await client.from('gallery_items').insert({
-          asset_id: asset.id,
-          gallery_type: galleryType,
-          title_ua: title,
-          title_en: title,
-          categories: [],
-          sort_order: galleryOrder,
-          published: true,
-          featured: false
-        });
-        if (galleryError) throw galleryError;
-      }
+      if (addToGallery) await publishToGallery(asset, { title_ua: title, title_en: title });
     }
   }
 
-  async function saveProjectMediaChanges() {
+  async function saveProjectMediaChanges(publishToGallery) {
     const rows = [...document.querySelectorAll('.project-media-item')];
     const removedIds = rows
       .filter(row => row.dataset.removed === 'true')
@@ -432,6 +427,7 @@
       if (error) throw error;
     }
     const sectionOrders = emptySectionOrders();
+    const toPublish = [];
     const updates = rows.filter(row => row.dataset.removed !== 'true').map(row => {
       const section = row.querySelector('[data-field="section"]').value;
       const payload = {
@@ -442,11 +438,20 @@
         caption_en: row.querySelector('[data-field="caption_en"]').value.trim(),
         sort_order: sectionOrders[section]++
       };
+      if (row.querySelector('[data-add-existing-gallery]')?.checked) {
+        const { title_ua, title_en, caption_ua, caption_en } = payload;
+        toPublish.push([row.dataset.assetId, { title_ua, title_en, caption_ua, caption_en }]);
+      }
       return client.from('project_media').update(payload).eq('id', row.dataset.projectMediaId);
     });
     const results = await Promise.all(updates);
     const failed = results.find(result => result.error);
     if (failed) throw failed.error;
+    const assets = assetMap();
+    for (const [assetId, captions] of toPublish) {
+      const asset = assets.get(assetId);
+      if (asset && !asset.archived) await publishToGallery(asset, captions);
+    }
     return sectionOrders;
   }
 
@@ -469,6 +474,7 @@
         name_ua: formData.get('name_ua').trim(), name_en: formData.get('name_en').trim(),
         description_ua: formData.get('description_ua').trim(), description_en: formData.get('description_en').trim(),
         tools: parseProjectTools(formData.get('tools')),
+        ...(portfolioCategories.length ? { niches: formData.getAll('niches') } : {}),
         cover_asset_id: coverAssetId, published: formData.has('published'), featured: formData.has('featured')
       };
       if (!coverAssetId) throw new Error('Оберіть або завантажте обкладинку проєкту.');
@@ -487,9 +493,10 @@
       }
       const { error } = await request;
       if (error) throw error;
-      const sectionOrders = id ? await saveProjectMediaChanges() : emptySectionOrders();
+      const publishToGallery = projectGalleryPublisher();
+      const sectionOrders = id ? await saveProjectMediaChanges(publishToGallery) : emptySectionOrders();
       if (projectFiles.length) {
-        await addFilesToProject(projectId, projectFiles, payload.name_ua, sectionOrders);
+        await addFilesToProject(projectId, projectFiles, payload.name_ua, sectionOrders, publishToGallery);
       }
     } else {
       const item = state.gallery.find(item => String(item.id) === id);
@@ -618,7 +625,7 @@
     }
     $('#add-type').value = state.view;
     setAddFileType(state.view);
-    $('#add-category-options').innerHTML = categoryOptions(state.view);
+    $('#add-category-options').innerHTML = categoryOptions('categories');
     $('#add-dialog').showModal();
     refreshIcons();
   });
@@ -633,7 +640,6 @@
     if (input.files[0] && !input.files[0].type.startsWith(input.accept.slice(0, -1))) input.value = '';
   }
   $('#add-type').addEventListener('change', event => {
-    $('#add-category-options').innerHTML = categoryOptions(event.target.value);
     setAddFileType(event.target.value);
   });
   $('#list-order').addEventListener('change', event => {

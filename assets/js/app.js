@@ -43,6 +43,7 @@ async function loadSupabasePortfolio(){
       desc:{ua:project.description_ua||'',en:project.description_en||project.description_ua||''},
       card:cover?.source_url||works[0]?.src||'',
       tools:(project.tools||[]).map(tool=>String(tool).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')),
+      niches:project.niches||[],
       featured:!!project.featured,
       before:images('before'),
       process:images('process'),
@@ -50,8 +51,21 @@ async function loadSupabasePortfolio(){
       videos:projectVideos
     };
   });
-  const staticRows=gallery.filter(item=>item.gallery_type==='static');
-  const videoRows=gallery.filter(item=>item.gallery_type==='video');
+  const publishedProjects=new Map((projectsResult.data||[]).map(project=>[project.id,project]));
+  const validCategories=new Set(DATA.staticCategories.map(category=>category.id));
+  const nichesByAsset=new Map();
+  for(const link of media){
+    const niches=publishedProjects.get(link.project_id)?.niches;
+    if(!niches?.length)continue;
+    const tags=nichesByAsset.get(link.asset_id)||new Set();
+    niches.forEach(niche=>{if(validCategories.has(niche))tags.add(niche)});
+    nichesByAsset.set(link.asset_id,tags);
+  }
+  const taggedGallery=gallery.map(item=>({...item,categories:[...new Set([
+    ...(item.categories||[]),...(nichesByAsset.get(item.asset_id)||[])
+  ])]}));
+  const staticRows=taggedGallery.filter(item=>item.gallery_type==='static');
+  const videoRows=taggedGallery.filter(item=>item.gallery_type==='video');
   return {
     ...DATA,
     projects:remoteProjects,
@@ -90,15 +104,19 @@ function cloudinaryVideo(src,w=720){
   if(!src||!src.includes('res.cloudinary.com')||!src.includes('/video/upload/'))return src;
   return src.replace('/video/upload/',`/video/upload/q_auto,c_limit,w_${w}/`);
 }
-function card(p){return `<a class="project-card" href="${lang==='en'?'projects-en.html':'projects.html'}#${p.id}"><figure><img loading="lazy" decoding="async" src="${cloudinaryImage(p.card,640)}" alt="${p.name} AI creative project by OwLina AI Studio"></figure><div class="project-card-body"><h3>${p.name}</h3><p>${short(p.desc[lang])}</p><div class="pill-row">${p.tools.slice(0,3).map(x=>`<span class="pill">${x}</span>`).join('')}</div></div></a>`}
+function projectPage(){
+  const prefix=/\/en\/(?:index\.html)?$/.test(location.pathname)?'../':'';
+  return prefix+(lang==='en'?'projects-en.html':'projects.html');
+}
+function card(p,catalog=false){
+  const href=(catalog?'':projectPage())+'#'+encodeURIComponent(p.id);
+  return `<a class="project-card" href="${href}"><figure><img loading="lazy" decoding="async" src="${cloudinaryImage(p.card,640)}" alt=""></figure><div class="project-card-body"><h3>${p.name}</h3><p>${short(p.desc[lang])}</p>${catalog?'':`<div class="pill-row">${p.tools.slice(0,3).map(x=>`<span class="pill">${x}</span>`).join('')}</div>`}</div></a>`
+}
 function posterFor(src){
   if(!src||!src.includes('res.cloudinary.com')||!src.includes('/video/upload/'))return '';
   return src.replace('/video/upload/','/video/upload/so_1,f_jpg,q_auto,c_limit,w_640/').replace(/\.(mp4|mov|webm)(\?.*)?$/i,'.jpg');
 }
-function scrollToHash(){
-  if(!location.hash)return;
-  const target=document.querySelector(location.hash);
-  if(!target)return;
+function scrollToProject(target){
   const header=document.querySelector('.site-header');
   const offset=(header?.offsetHeight||0)+14;
   const top=target.getBoundingClientRect().top+window.scrollY-offset;
@@ -129,32 +147,58 @@ function renderStatic(){
 function applyStaticFilter(cat){
   const wrap=$('#static-gallery'); if(!wrap)return;
   wrap.classList.remove('collapsed');
-  $$('.filter-btn').forEach(b=>b.classList.toggle('active',b.dataset.cat===cat));
+  $$('#static-filters [data-cat]').forEach(b=>b.classList.toggle('active',b.dataset.cat===cat));
   $$('#static-gallery .shot').forEach(sh=>{
     const cats=(sh.dataset.cats||'').split(',');
     sh.style.display=(cat==='all'||cats.includes(cat))?'':'none'
   });
   const action=$('[data-show-static]'); if(action) action.style.display = cat==='all' ? '' : 'none';
 }
+let homeProjectNiche='all';
+function renderProjectCards(catalog){
+  const grid=$(catalog?'#project-catalog-grid':'#featured-projects');
+  if(!grid)return;
+  const filters=$(catalog?'#catalog-project-filters':'#home-project-filters');
+  const requested=catalog?new URLSearchParams(location.search).get('niche'):homeProjectNiche;
+  const niche=DATA.staticCategories.some(category=>category.id===requested)?requested:'all';
+  const filterMarkup=DATA.staticCategories.map(category=>`<button type="button" class="filter-btn ${category.id===niche?'active':''}" data-project-niche="${category.id}" aria-pressed="${category.id===niche}">${category[lang]}</button>`).join('');
+  const focused=document.activeElement?.dataset.projectNiche;
+  if(filters.innerHTML!==filterMarkup){
+    filters.innerHTML=filterMarkup;
+    if(focused)Array.from(filters.children).find(button=>button.dataset.projectNiche===focused)?.focus({preventScroll:true});
+  }
+  const matches=DATA.projects.filter(p=>niche==='all'?(catalog||p.featured):(p.niches||[]).includes(niche));
+  grid.innerHTML=matches.map(p=>card(p,catalog)).join('')||`<p class="project-empty">${lang==='en'?'No projects in this niche yet.':'У цій ніші поки немає проєктів.'}</p>`;
+  const showAll=$('#show-all-projects');
+  if(!catalog&&showAll)showAll.href=projectPage()+(niche==='all'?'':'?niche='+encodeURIComponent(niche));
+}
 function renderHome(){
-  const grid=$('#featured-projects'); if(grid)grid.innerHTML=DATA.projects.filter(p=>p.featured).map(card).join('');
+  renderProjectCards(false);
   renderStatic();
   const featuredNames=['Amelie Accessories video campaign','Armani Sì campaign edit','BlinkBetter CGI ingredients','Fashion Full Look Motion Editorial','AI Cartoon Mascot for Shelley','AI Influencer Kiara Lifestyle Video','HeyGen AI Avatar: Saving Our Oceans','AI Fashion Editorial Motion'];
   const selectedVideos=DATA.videos.filter(v=>v.featured).slice(0,8);
   const featuredVideos=selectedVideos.length?selectedVideos:featuredNames.map(name=>DATA.videos.find(v=>v.title===name)).filter(Boolean);
   const mv=$('#motion-grid'); if(mv)mv.innerHTML=featuredVideos.map(videoCard).join('');
 }
-function renderProjects(){
-  const list=$('#case-list'); if(!list)return;
-  list.innerHTML=DATA.projects.map(p=>{
-    const before=[...(p.before||[]),...(p.process||[])];
-    return `<article class="case" id="${p.id}"><h2>${p.name}</h2><div class="case-layout"><div class="case-top"><aside class="case-aside"><p class="case-copy">${p.desc[lang]}</p><div class="pill-row">${p.tools.map(x=>`<span class="pill">${x}</span>`).join('')}</div></aside>${before.length?`<div class="case-before"><h3>${lang==='en'?'Before / process':'До / процес'}</h3><div class="mini-gallery">${before.map(x=>mediaFigure(x)).join('')}</div></div>`:''}</div><div><h3>AI Production</h3><div class="masonry">${(p.works||[]).map(x=>mediaFigure(x)).join('')}</div>${p.videos&&p.videos.length?`<h3>${lang==='en'?'Video':'Відео'}</h3><div class="video-grid">${p.videos.map(videoCard).join('')}</div>`:''}</div></div></article>`
-  }).join('');
-  if(location.hash){
-    if('scrollRestoration' in history)history.scrollRestoration='manual';
-    requestAnimationFrame(scrollToHash);
-    [240,700,1400,2200].forEach(delay=>setTimeout(scrollToHash,delay));
+function renderProjects(navigate=false){
+  const catalog=$('#project-catalog');
+  const detail=$('#project-detail');
+  if(!catalog||!detail)return;
+  const hash=location.hash.slice(1);
+  const p=DATA.projects.find(project=>encodeURIComponent(project.id)===hash);
+  catalog.hidden=Boolean(p);
+  detail.hidden=!p;
+  if(!p){
+    $('#case-list').replaceChildren();
+    renderProjectCards(true);
+    if(navigate)requestAnimationFrame(()=>{const title=$('#project-catalog-title');title.focus({preventScroll:true});scrollToProject(title)});
+    return;
   }
+  const list=$('#case-list');
+  const opening=list.firstElementChild?.id!==p.id;
+  const before=[...(p.before||[]),...(p.process||[])];
+  list.innerHTML=`<article class="case" id="${p.id}"><h1>${p.name}</h1><div class="case-layout"><div class="case-top"><aside class="case-aside"><p class="case-copy">${p.desc[lang]}</p><div class="pill-row">${p.tools.map(x=>`<span class="pill">${x}</span>`).join('')}</div></aside>${before.length?`<div class="case-before"><h3>${lang==='en'?'Before / process':'До / процес'}</h3><div class="mini-gallery">${before.map(x=>mediaFigure(x)).join('')}</div></div>`:''}</div><div><h3>AI Production</h3><div class="masonry">${(p.works||[]).map(x=>mediaFigure(x)).join('')}</div>${p.videos&&p.videos.length?`<h3>${lang==='en'?'Video':'Відео'}</h3><div class="video-grid">${p.videos.map(videoCard).join('')}</div>`:''}</div></div></article>`
+  if(opening||navigate)requestAnimationFrame(()=>{const back=$('.project-back');if(navigate)back.focus({preventScroll:true});scrollToProject(back)});
 }
 function renderVideosPage(){
   const full=$('#all-video-grid'); if(!full)return;
@@ -171,14 +215,27 @@ function videoCard(v){
 }
 function renderPortfolio(){renderHome();renderProjects();renderVideosPage()}
 renderPortfolio();
+window.addEventListener('hashchange',()=>renderProjects(true));
 loadSupabasePortfolio().then(remote=>{
   if(!remote)return;
   DATA=remote;
   renderPortfolio();
 }).catch(error=>console.warn('OwLina portfolio fallback is active:',error.message));
 document.addEventListener('click',e=>{
+  const projectFilter=e.target.closest('[data-project-niche]');
+  if(projectFilter){
+    const niche=projectFilter.dataset.projectNiche;
+    const catalog=Boolean(projectFilter.closest('#project-catalog'));
+    if(catalog){
+      const url=new URL(location.href);
+      if(niche==='all')url.searchParams.delete('niche');else url.searchParams.set('niche',niche);
+      history.replaceState(null,'',url);
+    }else homeProjectNiche=niche;
+    renderProjectCards(catalog);
+    return;
+  }
   const videoFilter=e.target.closest('.video-filter'); if(videoFilter){$$('.video-filter').forEach(x=>x.classList.remove('active'));videoFilter.classList.add('active');const cat=videoFilter.dataset.videoCat;$$('#all-video-grid .video-card').forEach(card=>{card.style.display=(cat==='all'||card.dataset.category.split(',').includes(cat))?'':'none'});}
-  const filter=e.target.closest('.filter-btn:not(.video-filter)'); if(filter)applyStaticFilter(filter.dataset.cat);
+  const filter=e.target.closest('#static-filters [data-cat]'); if(filter)applyStaticFilter(filter.dataset.cat);
   const serviceTab=e.target.closest('.stab'); if(serviceTab){$$('.stab').forEach(x=>x.classList.remove('active'));$$('.spanel').forEach(x=>x.classList.remove('active'));serviceTab.classList.add('active');$('#p-'+serviceTab.dataset.p)?.classList.add('active');}
   const show=e.target.closest('[data-show-static]'); if(show){location.href=lang==='en'?'static-en.html':'static.html';}
   const faq=e.target.closest('.faq-q'); if(faq)faq.closest('.faq-item').classList.toggle('open');

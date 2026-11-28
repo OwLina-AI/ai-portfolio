@@ -121,3 +121,26 @@ button.disc{appearance:none}
 .lightbox-viewport.is-panning{cursor:grabbing}
 .lightbox img{pointer-events:auto;user-select:none;-webkit-user-drag:none;will-change:transform}
 .services-section .stabs{width:fit-content;max-width:100%;margin:0 auto 44px}
+
+.project-filters{margin:0 auto 24px}
+.project-filters .filter-btn{color:#b9bfbd;letter-spacing:0}
+.project-filters .filter-btn.active,.project-filters .filter-btn:hover{color:#fff}
+.project-empty{text-align:center;color:#b9bfbd;grid-column:1/-1;margin:14px 0 24px}
+.project-catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.project-catalog-grid .project-card:nth-child(n){grid-column:auto;grid-row:auto;min-width:0;height:100%}
+.project-catalog-grid .project-card figure{aspect-ratio:4/3;overflow:hidden}
+.project-catalog-grid .project-card img{width:100%;height:100%;object-fit:contain}
+.project-catalog-grid .project-card h3{overflow-wrap:anywhere}
+.project-catalog-grid .project-card p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.project-back{display:inline-flex;padding:10px 0;margin-bottom:14px;color:#cdd2d0}
+.project-back:hover{color:var(--orange)}
+#project-detail .case{padding-top:24px}
+#project-detail .case h1{font-family:'Playfair Display',Georgia,serif;font-size:46px;line-height:1.08;margin:0 0 18px;overflow-wrap:anywhere}
+@media(max-width:560px){
+  .project-filters .filter-btn{padding:6px 9px;font-size:11px}
+  .project-catalog-grid{gap:10px}
+  .project-catalog-grid .project-card-body{padding:8px}
+  .project-catalog-grid .project-card h3{font-size:15px}
+  .project-catalog-grid .project-card p{margin-top:6px;font-size:12px;line-height:1.35}
+  #project-detail .case h1{font-size:32px}
+}

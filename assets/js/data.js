@@ -1314,24 +1314,39 @@ window.OWLINA_DATA = {
       "en": "Product"
     },
     {
+      "id": "furniture",
+      "ua": "Меблі",
+      "en": "Furniture"
+    },
+    {
       "id": "beauty",
       "ua": "Beauty",
       "en": "Beauty"
     },
     {
       "id": "fashion",
-      "ua": "Fashion / Білизна",
+      "ua": "Fashion / білизна",
       "en": "Fashion / Lingerie"
-    },
-    {
-      "id": "furniture",
-      "ua": "Меблі",
-      "en": "Furniture"
     },
     {
       "id": "jewelry",
       "ua": "Ювелірка",
       "en": "Jewelry"
+    },
+    {
+      "id": "food",
+      "ua": "Їжа та напої",
+      "en": "Food & Drink"
+    },
+    {
+      "id": "ecommerce",
+      "ua": "E-commerce",
+      "en": "E-commerce"
+    },
+    {
+      "id": "barber",
+      "ua": "Барбершоп",
+      "en": "Barbershop"
     },
     {
       "id": "seasonal",
@@ -1342,6 +1357,41 @@ window.OWLINA_DATA = {
       "id": "ads",
       "ua": "Рекламні",
       "en": "Advertising"
+    },
+    {
+      "id": "creative",
+      "ua": "Креативні",
+      "en": "Creative"
+    },
+    {
+      "id": "social",
+      "ua": "Креативи для соцмереж",
+      "en": "Social Media Creatives"
+    },
+    {
+      "id": "animation",
+      "ua": "Анімація / мультфільми",
+      "en": "Animation / Cartoons"
+    },
+    {
+      "id": "influencer",
+      "ua": "AI Інфлюенсер",
+      "en": "AI Influencer"
+    },
+    {
+      "id": "avatar",
+      "ua": "AI Аватар",
+      "en": "AI Avatar"
+    },
+    {
+      "id": "memory",
+      "ua": "Відеоспогади",
+      "en": "Memory Videos"
+    },
+    {
+      "id": "cgi",
+      "ua": "CGI",
+      "en": "CGI"
     },
     {
       "id": "cinematic",
@@ -1356,6 +1406,51 @@ window.OWLINA_DATA = {
       "en": "All"
     },
     {
+      "id": "product",
+      "ua": "Товарка",
+      "en": "Product"
+    },
+    {
+      "id": "furniture",
+      "ua": "Меблі",
+      "en": "Furniture"
+    },
+    {
+      "id": "beauty",
+      "ua": "Beauty",
+      "en": "Beauty"
+    },
+    {
+      "id": "fashion",
+      "ua": "Fashion / білизна",
+      "en": "Fashion / Lingerie"
+    },
+    {
+      "id": "jewelry",
+      "ua": "Ювелірка",
+      "en": "Jewelry"
+    },
+    {
+      "id": "food",
+      "ua": "Їжа та напої",
+      "en": "Food & Drink"
+    },
+    {
+      "id": "ecommerce",
+      "ua": "E-commerce",
+      "en": "E-commerce"
+    },
+    {
+      "id": "barber",
+      "ua": "Барбершоп",
+      "en": "Barbershop"
+    },
+    {
+      "id": "seasonal",
+      "ua": "Сезонні",
+      "en": "Seasonal"
+    },
+    {
       "id": "ads",
       "ua": "Рекламні",
       "en": "Advertising"
@@ -1366,29 +1461,14 @@ window.OWLINA_DATA = {
       "en": "Creative"
     },
     {
-      "id": "fashion",
-      "ua": "Fashion",
-      "en": "Fashion"
-    },
-    {
-      "id": "seasonal",
-      "ua": "Сезонні",
-      "en": "Seasonal"
-    },
-    {
-      "id": "beauty",
-      "ua": "Beauty",
-      "en": "Beauty"
-    },
-    {
-      "id": "jewelry",
-      "ua": "Ювелірка",
-      "en": "Jewelry"
+      "id": "social",
+      "ua": "Креативи для соцмереж",
+      "en": "Social Media Creatives"
     },
     {
       "id": "animation",
-      "ua": "Анімація",
-      "en": "Animation"
+      "ua": "Анімація / мультфільми",
+      "en": "Animation / Cartoons"
     },
     {
       "id": "influencer",
@@ -1399,6 +1479,21 @@ window.OWLINA_DATA = {
       "id": "avatar",
       "ua": "AI Аватар",
       "en": "AI Avatar"
+    },
+    {
+      "id": "memory",
+      "ua": "Відеоспогади",
+      "en": "Memory Videos"
+    },
+    {
+      "id": "cgi",
+      "ua": "CGI",
+      "en": "CGI"
+    },
+    {
+      "id": "cinematic",
+      "ua": "Cinematic",
+      "en": "Cinematic"
     }
   ]
 };
