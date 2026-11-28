@@ -17,6 +17,11 @@
   const state = { view: 'projects', projects: [], assets: [], projectMedia: [], gallery: [], query: '', listOrder: 'newest' };
   const titles = { projects: 'Проєкти', static: 'AI Static Creatives', video: 'AI Video', media: 'Медіатека' };
   const featuredLabels = { projects: 'На головній', static: 'На головній', video: 'На головній' };
+  const projectToolPresets = [
+    'GPT Image 2', 'GPT Image 5', 'Nano Banana Pro', 'Nano Banana 2.1',
+    'Seedream 5.0', 'Seedream 5.5', 'Seedance 2.0', 'Seedance 2.5',
+    'Kling', 'Photoshop', 'Canva'
+  ];
   const categorySets = {
     static: [
       ['product', 'Товарка'], ['beauty', 'Beauty'], ['fashion', 'Fashion / Білизна'],
@@ -291,7 +296,11 @@
       <label>Назва англійською<input name="name_en" required value="${escapeHtml(project?.name_en || '')}"></label>
       <label>Опис українською<textarea name="description_ua">${escapeHtml(project?.description_ua || '')}</textarea></label>
       <label>Опис англійською<textarea name="description_en">${escapeHtml(project?.description_en || '')}</textarea></label>
-      <label>Інструменти <small>необов'язково, через кому або з нового рядка</small><textarea name="tools" rows="2" placeholder="Photoshop, Kling, CapCut">${escapeHtml((project?.tools || []).join(', '))}</textarea></label>
+      <label>Інструменти <small>необов'язково</small><select data-project-tool-picker>
+        <option value="">Вибрати зі списку</option>
+        ${projectToolPresets.map(tool => `<option value="${escapeHtml(tool)}">${escapeHtml(tool)}</option>`).join('')}
+      </select></label>
+      <label>Інструменти проєкту <small>можна вписати свої через кому або з нового рядка</small><textarea name="tools" rows="2" placeholder="Photoshop, Kling, CapCut">${escapeHtml((project?.tools || []).join(', '))}</textarea></label>
       <label>Обкладинка з медіатеки <small>лише фото</small><select name="cover_asset_id"><option value="">Не обрано</option>${coverOptions}</select></label>
       <label class="upload-zone" data-dropzone>Або завантажити нову обкладинку <small>Перетягніть одне фото сюди або виберіть файл.</small><input name="cover_file" type="file" accept="image/*"><small>Обкладинка автоматично потрапить у Cloudinary і медіатеку.</small></label>
       <label class="upload-zone" data-dropzone>Додати фото та відео до проєкту<small>Перетягніть файли сюди або виберіть їх з комп'ютера.</small><input name="project_files" type="file" accept="image/*,video/*" multiple></label>
@@ -633,7 +642,11 @@
   });
   document.addEventListener('change', event => {
     const input = event.target;
-    if (input.matches('[data-section-pending]')) {
+    if (input.matches('[data-project-tool-picker]') && input.value) {
+      const field = input.form.elements.tools;
+      field.value = parseProjectTools(`${field.value}\n${input.value}`).join(', ');
+      input.value = '';
+    } else if (input.matches('[data-section-pending]')) {
       const picker = input.closest('form').elements.project_files;
       pendingFiles.get(picker)[Number(input.dataset.sectionPending)].section = input.value;
     } else if (input.matches('[data-publish-pending]')) {
