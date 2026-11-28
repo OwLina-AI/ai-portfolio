@@ -418,6 +418,22 @@
     }
   }
 
+  const projectMediaTextFields = ['title_ua', 'title_en', 'caption_ua', 'caption_en'];
+  function galleryTextPatch(previous, gallery, asset, text) {
+    const withoutExtension = value => String(value || '').replace(/\.[^.]+$/, '');
+    const fileTitles = [asset?.original_filename, asset?.alt_ua, asset?.alt_en]
+      .filter(Boolean)
+      .flatMap(value => [value, withoutExtension(value)]);
+    return Object.fromEntries(projectMediaTextFields.filter(field => {
+      const current = gallery[field] || '';
+      if (current === text[field]) return false;
+      if ((previous[field] || '') !== text[field]) return true;
+      // Repair filenames copied to the gallery before text edits were synchronized.
+      return field.startsWith('title_') && Boolean(text[field]) &&
+        fileTitles.some(title => title === current || title.endsWith(` — ${current}`));
+    }).map(field => [field, text[field]]));
+  }
+
   async function saveProjectMediaChanges(publishToGallery) {
     const rows = [...document.querySelectorAll('.project-media-item')];
     const removedIds = rows
@@ -429,6 +445,10 @@
     }
     const sectionOrders = emptySectionOrders();
     const toPublish = [];
+    const toSync = new Map();
+    const assets = assetMap();
+    const previousRows = new Map(state.projectMedia.map(item => [String(item.id), item]));
+    const galleryRows = new Map(state.gallery.map(item => [`${item.asset_id}:${item.gallery_type}`, item]));
     const updates = rows.filter(row => row.dataset.removed !== 'true').map(row => {
       const section = row.querySelector('[data-field="section"]').value;
       const payload = {
@@ -439,16 +459,27 @@
         caption_en: row.querySelector('[data-field="caption_en"]').value.trim(),
         sort_order: sectionOrders[section]++
       };
-      if (canPublishProjectSection(section) && row.querySelector('[data-add-existing-gallery]')?.checked) {
-        const { title_ua, title_en, caption_ua, caption_en } = payload;
-        toPublish.push([row.dataset.assetId, { title_ua, title_en, caption_ua, caption_en }]);
+      if (canPublishProjectSection(section)) {
+        const [assetId, rowId] = [row.dataset.assetId, row.dataset.projectMediaId];
+        const asset = assets.get(assetId);
+        const gallery = galleryRows.get(`${assetId}:${section === 'video' ? 'video' : 'static'}`);
+        const captions = Object.fromEntries(projectMediaTextFields.map(field => [field, payload[field]]));
+        if (gallery && previousRows.has(rowId)) {
+          const patch = galleryTextPatch(previousRows.get(rowId), gallery, asset, captions);
+          if (Object.keys(patch).length) toSync.set(gallery.id, { ...toSync.get(gallery.id), ...patch });
+        } else if (row.querySelector('[data-add-existing-gallery]')?.checked) {
+          toPublish.push([assetId, captions]);
+        }
       }
       return client.from('project_media').update(payload).eq('id', row.dataset.projectMediaId);
     });
     const results = await Promise.all(updates);
     const failed = results.find(result => result.error);
     if (failed) throw failed.error;
-    const assets = assetMap();
+    for (const [id, patch] of toSync) {
+      const { error } = await client.from('gallery_items').update(patch).eq('id', id);
+      if (error) throw error;
+    }
     for (const [assetId, captions] of toPublish) {
       const asset = assets.get(assetId);
       if (asset && !asset.archived) await publishToGallery(asset, captions);
