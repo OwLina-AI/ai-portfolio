@@ -7,6 +7,21 @@ const FORMSPREE_ENDPOINT='https://formspree.io/f/xbdveazg';
 const showAllText=lang==='en'?'Show all':'Показати всі';
 function localized(row,field){return row?.[`${field}_${lang}`]||row?.[`${field}_ua`]||row?.[`${field}_en`]||''}
 function featuredOrder(a,b){return (a.featured_order??a.sort_order??9999)-(b.featured_order??b.sort_order??9999)}
+function galleryDisplayText(item,asset,projectMedia){
+  if(!projectMedia)return item;
+  const rawNames=[asset.original_filename,...[asset.alt_ua,asset.alt_en]
+    .filter(alt=>alt?.includes(' — ')).map(alt=>alt.split(' — ').at(-1))];
+  const fileNames=new Set(rawNames.filter(Boolean).flatMap(name=>[name,name.replace(/\.[a-z0-9]{2,5}$/i,'')]));
+  const result={...item};
+  for(const locale of ['ua','en']){
+    const title='title_'+locale,caption='caption_'+locale;
+    if(!item[title]||fileNames.has(item[title])){
+      result[title]=projectMedia[title]||item[title];
+      result[caption]=item[caption]||projectMedia[caption];
+    }
+  }
+  return result;
+}
 async function loadSupabasePortfolio(){
   const config=window.OWLINA_SUPABASE;
   if(!window.supabase?.createClient||!config?.url||!config?.publishableKey)return null;
@@ -56,6 +71,7 @@ async function loadSupabasePortfolio(){
   const nichesByAsset=new Map();
   const sourceAssets=new Set();
   const productionAssets=new Set();
+  const productionMediaByAsset=new Map();
   for(const link of media){
     const project=publishedProjects.get(link.project_id);
     if(!project)continue;
@@ -65,13 +81,20 @@ async function loadSupabasePortfolio(){
     }
     if(link.section!=='works'&&link.section!=='video')continue;
     productionAssets.add(link.asset_id);
+    const key=link.asset_id+':'+(link.section==='video'?'video':'static');
+    const selected=productionMediaByAsset.get(key);
+    if(!selected||(selected.project_id===link.project_id&&selected.sort_order>link.sort_order)){
+      productionMediaByAsset.set(key,link);
+    }
     const niches=project.niches;
     if(!niches?.length)continue;
     const tags=nichesByAsset.get(link.asset_id)||new Set();
     niches.forEach(niche=>{if(validCategories.has(niche))tags.add(niche)});
     nichesByAsset.set(link.asset_id,tags);
   }
-  const taggedGallery=gallery.filter(item=>!sourceAssets.has(item.asset_id)||productionAssets.has(item.asset_id)).map(item=>({...item,categories:[...new Set([
+  const taggedGallery=gallery.filter(item=>!sourceAssets.has(item.asset_id)||productionAssets.has(item.asset_id)).map(item=>({
+    ...galleryDisplayText(item,assets.get(item.asset_id),productionMediaByAsset.get(item.asset_id+':'+item.gallery_type)),
+    categories:[...new Set([
     ...(item.categories||[]),...(nichesByAsset.get(item.asset_id)||[])
   ])]}));
   const staticRows=taggedGallery.filter(item=>item.gallery_type==='static');
