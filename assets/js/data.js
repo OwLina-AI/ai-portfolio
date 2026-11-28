@@ -1371,6 +1371,21 @@ window.OWLINA_DATA = {
       "en": "Fashion"
     },
     {
+      "id": "seasonal",
+      "ua": "Сезонні",
+      "en": "Seasonal"
+    },
+    {
+      "id": "beauty",
+      "ua": "Beauty",
+      "en": "Beauty"
+    },
+    {
+      "id": "jewelry",
+      "ua": "Ювелірка",
+      "en": "Jewelry"
+    },
+    {
       "id": "animation",
       "ua": "Анімація",
       "en": "Animation"

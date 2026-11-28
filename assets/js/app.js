@@ -29,7 +29,7 @@ async function loadSupabasePortfolio(){
   };
   const videoItem=(item)=>{
     const asset=assets.get(item.asset_id);
-    return {src:asset.source_url,title:localized(item,'title')||localized(asset,'alt')||'AI Video',category:item.category||(item.categories||[])[0]||'creative',featured:!!item.featured};
+    return {src:asset.source_url,poster:asset.poster_url,title:localized(item,'title')||localized(asset,'alt')||'AI Video',categories:item.categories?.length?item.categories:[item.category||'creative'],featured:!!item.featured};
   };
   const remoteProjects=(projectsResult.data||[]).map(project=>{
     const parts=media.filter(item=>item.project_id===project.id);
@@ -42,7 +42,7 @@ async function loadSupabasePortfolio(){
       name:localized(project,'name'),
       desc:{ua:project.description_ua||'',en:project.description_en||project.description_ua||''},
       card:cover?.source_url||works[0]?.src||'',
-      tools:project.tools||[],
+      tools:(project.tools||[]).map(tool=>String(tool).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')),
       featured:!!project.featured,
       before:images('before'),
       process:images('process'),
@@ -162,7 +162,13 @@ function renderVideosPage(){
   if(filters)filters.innerHTML=DATA.videoCategories.map((c,i)=>`<button class="video-filter filter-btn ${i===0?'active':''}" data-video-cat="${c.id}">${c[lang]}</button>`).join('');
   full.innerHTML=DATA.videos.map(videoCard).join('');
 }
-function videoCard(v){const poster=posterFor(v.src);const webVideo=cloudinaryVideo(v.src,720);return `<article class="video-card" data-category="${v.category}" data-video-src="${webVideo}"><video src="${webVideo}" ${poster?`poster="${poster}"`:''} controls muted playsinline preload="none"></video><h3>${v.title}</h3></article>`}
+function videoCard(v){
+  const poster=(v.poster?cloudinaryImage(v.poster,720):posterFor(v.src))||'';
+  const webVideo=cloudinaryVideo(v.src,720);
+  const categories=(v.categories||[v.category||'creative']).filter(cat=>DATA.videoCategories.some(option=>option.id===cat)).join(',');
+  const posterAttr=poster.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+  return `<article class="video-card" data-category="${categories}" data-video-src="${webVideo}"><video src="${webVideo}" ${posterAttr?`poster="${posterAttr}"`:''} controls muted playsinline preload="none"></video><h3>${v.title}</h3></article>`
+}
 function renderPortfolio(){renderHome();renderProjects();renderVideosPage()}
 renderPortfolio();
 loadSupabasePortfolio().then(remote=>{
@@ -171,7 +177,7 @@ loadSupabasePortfolio().then(remote=>{
   renderPortfolio();
 }).catch(error=>console.warn('OwLina portfolio fallback is active:',error.message));
 document.addEventListener('click',e=>{
-  const videoFilter=e.target.closest('.video-filter'); if(videoFilter){$$('.video-filter').forEach(x=>x.classList.remove('active'));videoFilter.classList.add('active');const cat=videoFilter.dataset.videoCat;$$('#all-video-grid .video-card').forEach(card=>{card.style.display=(cat==='all'||card.dataset.category===cat)?'':'none'});}
+  const videoFilter=e.target.closest('.video-filter'); if(videoFilter){$$('.video-filter').forEach(x=>x.classList.remove('active'));videoFilter.classList.add('active');const cat=videoFilter.dataset.videoCat;$$('#all-video-grid .video-card').forEach(card=>{card.style.display=(cat==='all'||card.dataset.category.split(',').includes(cat))?'':'none'});}
   const filter=e.target.closest('.filter-btn:not(.video-filter)'); if(filter)applyStaticFilter(filter.dataset.cat);
   const serviceTab=e.target.closest('.stab'); if(serviceTab){$$('.stab').forEach(x=>x.classList.remove('active'));$$('.spanel').forEach(x=>x.classList.remove('active'));serviceTab.classList.add('active');$('#p-'+serviceTab.dataset.p)?.classList.add('active');}
   const show=e.target.closest('[data-show-static]'); if(show){location.href=lang==='en'?'static-en.html':'static.html';}

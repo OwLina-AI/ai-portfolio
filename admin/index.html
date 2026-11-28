@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./admin.css">
   <link rel="stylesheet" href="./admin-fixes.css">
-  <link rel="stylesheet" href="./admin-upload.css?v=20261128">
+  <link rel="stylesheet" href="./admin-upload.css?v=20261128-2">
 </head>
 <body>
   <main id="login-view" class="login-shell">
@@ -54,14 +54,13 @@
         </div>
       </header>
 
-      <section class="summary" aria-label="Portfolio totals">
-        <div><strong id="count-projects">0</strong><span>проєктів</span></div>
-        <div><strong id="count-static">0</strong><span>static</span></div>
-        <div><strong id="count-video">0</strong><span>відео</span></div>
-        <div><strong id="count-media">0</strong><span>файлів</span></div>
-      </section>
-
-      <div id="status-line" class="status-line">Завантаження...</div>
+      <div class="list-controls">
+        <div id="status-line" class="status-line" role="status">Завантаження...</div>
+        <select id="list-order" aria-label="Порядок робіт">
+          <option value="newest">Спочатку нові</option>
+          <option value="site">Порядок на сайті</option>
+        </select>
+      </div>
       <section id="content" class="content" aria-live="polite"></section>
     </div>
   </div>
@@ -83,6 +82,7 @@
         <p class="field-divider"><span>або</span></p>
         <label>Готове посилання Cloudinary <small>необов'язково</small><input id="add-url" type="url" placeholder="https://res.cloudinary.com/..."></label>
         <label>Назва<input id="add-title" type="text" required></label>
+        <div id="add-video-poster" hidden></div>
         <fieldset class="category-field"><legend>Категорії</legend><div id="add-category-options" class="category-options"></div></fieldset>
       </div>
       <p id="upload-status" class="dialog-note">Оберіть файл або вставте вже готове посилання. Повторний файл не дублюється.</p>
@@ -94,6 +94,6 @@
   <script src="../assets/vendor/supabase.js"></script>
   <script src="../assets/vendor/lucide.js"></script>
   <script src="../assets/js/supabase-config.js"></script>
-  <script src="./admin.js?v=20261128"></script>
+  <script src="./admin.js?v=20261128-3"></script>
 </body>
 </html>

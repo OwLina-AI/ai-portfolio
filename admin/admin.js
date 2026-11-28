@@ -14,7 +14,7 @@
   }
   const client = window.supabase.createClient(config.url, config.publishableKey);
   const $ = (selector) => document.querySelector(selector);
-  const state = { view: 'projects', projects: [], assets: [], projectMedia: [], gallery: [], query: '' };
+  const state = { view: 'projects', projects: [], assets: [], projectMedia: [], gallery: [], query: '', listOrder: 'newest' };
   const titles = { projects: 'Проєкти', static: 'AI Static Creatives', video: 'AI Video', media: 'Медіатека' };
   const featuredLabels = { projects: 'На головній', static: 'На головній', video: 'На головній' };
   const categorySets = {
@@ -25,6 +25,7 @@
     ],
     video: [
       ['ads', 'Рекламні'], ['creative', 'Креативні'], ['fashion', 'Fashion'],
+      ['seasonal', 'Сезонні'], ['beauty', 'Beauty'], ['jewelry', 'Ювелірка'],
       ['animation', 'Анімація'], ['influencer', 'AI Інфлюенсер'], ['avatar', 'AI Аватар']
     ]
   };
@@ -93,6 +94,18 @@
     return data;
   }
   const assetMap = () => new Map(state.assets.map(item => [item.id, item]));
+  async function saveVideoPoster(assetId, file, reset, onProgress) {
+    if (!file?.size && !reset) return;
+    if (file?.size && !file.type.startsWith('image/')) throw new Error('Для обкладинки оберіть зображення.');
+    const posterUrl = file?.size ? (await uploadToCloudinary(file, onProgress)).secure_url : null;
+    const { error } = await client.from('media_assets').update({ poster_url: posterUrl }).eq('id', assetId);
+    if (error) throw error;
+  }
+  function videoPosterField(hasPoster = false) {
+    return `<label class="upload-zone" data-dropzone>Обкладинка відео <small>необов'язково</small>
+      <small>Перетягніть фото або виберіть файл.</small><input name="video_poster" type="file" accept="image/*">
+    </label>${hasPoster ? '<div class="check-row"><label><input name="reset_video_poster" type="checkbox"> Повернути автоматичну обкладинку</label></div>' : ''}`;
+  }
   const showToast = (message, error = false) => {
     const toast = $('#toast');
     toast.textContent = message;
@@ -129,15 +142,13 @@
     state.assets = assets.data || [];
     state.projectMedia = projectMedia.data || [];
     state.gallery = gallery.data || [];
-    updateSummary();
     render();
   }
 
-  function updateSummary() {
-    $('#count-projects').textContent = state.projects.length;
-    $('#count-static').textContent = state.gallery.filter(x => x.gallery_type === 'static').length;
-    $('#count-video').textContent = state.gallery.filter(x => x.gallery_type === 'video').length;
-    $('#count-media').textContent = state.assets.length;
+  function ordered(items) {
+    return [...items].sort(state.listOrder === 'site'
+      ? (a, b) => a.sort_order - b.sort_order
+      : (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.sort_order - a.sort_order);
   }
 
   function filtered(items, getText) {
@@ -148,7 +159,11 @@
   function render() {
     $('#view-title').textContent = titles[state.view];
     $('#add-btn').hidden = state.view === 'media';
-    $('#add-btn span').textContent = state.view === 'projects' ? 'Новий проєкт' : 'Додати';
+    $('#list-order').hidden = state.view === 'media';
+    $('#content').classList.toggle('site-order', state.listOrder === 'site');
+    const addLabel = state.view === 'projects' ? 'Новий проєкт' : 'Додати';
+    $('#add-btn span').textContent = addLabel;
+    $('#add-btn').setAttribute('aria-label', addLabel);
     if (state.view === 'projects') renderProjects();
     else if (state.view === 'media') renderMedia();
     else renderGallery(state.view);
@@ -157,7 +172,7 @@
 
   function renderProjects() {
     const assets = assetMap();
-    const items = filtered(state.projects, item => `${item.name_ua} ${item.name_en} ${item.description_ua}`);
+    const items = filtered(ordered(state.projects), item => `${item.name_ua} ${item.name_en} ${item.description_ua}`);
     setStatus(`${items.length} із ${state.projects.length} проєктів`);
     $('#content').innerHTML = items.length ? `<div class="data-list">${items.map(project => {
       const cover = assets.get(project.cover_asset_id);
@@ -178,7 +193,7 @@
 
   function renderGallery(type) {
     const assets = assetMap();
-    const all = state.gallery.filter(item => item.gallery_type === type).sort((a, b) => a.sort_order - b.sort_order);
+    const all = ordered(state.gallery.filter(item => item.gallery_type === type));
     const items = filtered(all, item => `${item.title_ua} ${item.title_en} ${(item.categories || []).join(' ')}`);
     setStatus(`${items.length} із ${all.length} робіт · зірочкою позначені роботи на головній`);
     $('#content').innerHTML = items.length ? `<div class="media-grid">${items.map(item => {
@@ -227,11 +242,12 @@
     return slug;
   };
 
-  const sectionOptions = (item, asset) => {
-    const sections = asset?.media_type === 'video'
+  const emptySectionOrders = () => ({ before: 0, process: 0, works: 0, video: 0 });
+  const sectionOptions = (section, mediaType) => {
+    const sections = mediaType === 'video'
       ? [['video', 'Відео']]
       : [['before', 'До'], ['process', 'Процес'], ['works', 'Роботи']];
-    return sections.map(([value, label]) => `<option value="${value}" ${item.section === value ? 'selected' : ''}>${label}</option>`).join('');
+    return sections.map(([value, label]) => `<option value="${value}" ${section === value ? 'selected' : ''}>${label}</option>`).join('');
   };
 
   function projectMediaEditor(project) {
@@ -248,7 +264,7 @@
         return `<article class="project-media-item" data-project-media-id="${item.id}" data-asset-id="${item.asset_id}" data-removed="false">
           <img src="${escapeHtml(posterFor(asset))}" alt="" loading="lazy">
           <div class="project-media-fields">
-            <label>Розділ<select data-field="section">${sectionOptions(item, asset)}</select></label>
+            <label>Розділ<select data-field="section">${sectionOptions(item.section, asset?.media_type)}</select></label>
             <label>Назва українською<input data-field="title_ua" value="${escapeHtml(item.title_ua)}"></label>
             <label>Назва англійською<input data-field="title_en" value="${escapeHtml(item.title_en)}"></label>
             <label>Підпис українською<textarea data-field="caption_ua">${escapeHtml(item.caption_ua)}</textarea></label>
@@ -275,6 +291,7 @@
       <label>Назва англійською<input name="name_en" required value="${escapeHtml(project?.name_en || '')}"></label>
       <label>Опис українською<textarea name="description_ua">${escapeHtml(project?.description_ua || '')}</textarea></label>
       <label>Опис англійською<textarea name="description_en">${escapeHtml(project?.description_en || '')}</textarea></label>
+      <label>Інструменти <small>необов'язково, через кому або з нового рядка</small><textarea name="tools" rows="2" placeholder="Photoshop, Kling, CapCut">${escapeHtml((project?.tools || []).join(', '))}</textarea></label>
       <label>Обкладинка з медіатеки <small>лише фото</small><select name="cover_asset_id"><option value="">Не обрано</option>${coverOptions}</select></label>
       <label class="upload-zone" data-dropzone>Або завантажити нову обкладинку <small>Перетягніть одне фото сюди або виберіть файл.</small><input name="cover_file" type="file" accept="image/*"><small>Обкладинка автоматично потрапить у Cloudinary і медіатеку.</small></label>
       <label class="upload-zone" data-dropzone>Додати фото та відео до проєкту<small>Перетягніть файли сюди або виберіть їх з комп'ютера.</small><input name="project_files" type="file" accept="image/*,video/*" multiple></label>
@@ -307,6 +324,7 @@
       <label>Назва англійською<input name="title_en" value="${escapeHtml(item.title_en)}"></label>
       <label>Підпис українською<textarea name="caption_ua">${escapeHtml(item.caption_ua)}</textarea></label>
       <label>Підпис англійською<textarea name="caption_en">${escapeHtml(item.caption_en)}</textarea></label>
+      ${item.gallery_type === 'video' ? videoPosterField(Boolean(assetMap().get(item.asset_id)?.poster_url)) : ''}
       <fieldset class="category-field"><legend>Категорії</legend><div class="category-options">${categoryOptions(item.gallery_type, item.categories || [])}</div></fieldset>
       <div class="check-row"><label><input name="published" type="checkbox" ${item.published ? 'checked' : ''}> Видима</label><label><input name="featured" type="checkbox" ${item.featured ? 'checked' : ''}> На головній</label></div>`;
     $('#edit-dialog').showModal();
@@ -317,7 +335,7 @@
 
   function queueProjectFiles(input, files) {
     const entries = pendingFiles.get(input) || [];
-    entries.push(...files.map(file => ({ file, addToGallery: false })));
+    entries.push(...files.map(file => ({ file, section: file.type.startsWith('video/') ? 'video' : 'works', addToGallery: false })));
     pendingFiles.set(input, entries);
     renderPendingFiles(input);
   }
@@ -326,10 +344,11 @@
     const list = input.closest('form').querySelector('[data-pending-files]');
     const entries = pendingFiles.get(input) || [];
     list.hidden = !entries.length;
-    list.innerHTML = entries.map(({file, addToGallery}, index) => `
+    list.innerHTML = entries.map(({file, section, addToGallery}, index) => `
       <div class="pending-file">
         <span class="pending-file-name">${escapeHtml(file.name)}</span>
         <button type="button" data-remove-pending="${index}" aria-label="Прибрати файл: ${escapeHtml(file.name)}">×</button>
+        ${file.type.startsWith('video/') ? '' : `<label>Розділ<select data-section-pending="${index}">${sectionOptions(section, 'image')}</select></label>`}
         <label><input type="checkbox" data-publish-pending="${index}" ${addToGallery ? 'checked' : ''}>
         Також додати в ${file.type.startsWith('video/') ? 'AI Video' : 'AI Static Creatives'}</label>
       </div>`).join('');
@@ -348,11 +367,10 @@
     return true;
   }
 
-  async function addFilesToProject(projectId, files, projectName) {
-    const addedPerSection = { works: 0, video: 0 };
+  async function addFilesToProject(projectId, files, projectName, sectionOrders) {
     const addedToGallery = { static: 0, video: 0 };
     for (let index = 0; index < files.length; index += 1) {
-      const { file, addToGallery } = files[index];
+      const { file, section, addToGallery } = files[index];
       if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
         throw new Error(`Файл ${file.name} не є зображенням або відео.`);
       }
@@ -360,12 +378,6 @@
         $('#save-edit').textContent = `Файл ${index + 1}/${files.length}: ${percent}%`;
       });
       const asset = await saveUploadedAsset(upload, `${projectName} — ${file.name}`);
-      const section = asset.media_type === 'video' ? 'video' : 'works';
-      const existingOrders = state.projectMedia
-        .filter(item => item.project_id === projectId && item.section === section)
-        .map(item => item.sort_order);
-      const sortOrder = Math.max(-1, ...existingOrders) + 1 + addedPerSection[section];
-      addedPerSection[section] += 1;
       const title = file.name.replace(/\.[^.]+$/, '');
       const { error } = await client.from('project_media').upsert({
         project_id: projectId,
@@ -373,7 +385,7 @@
         section,
         title_ua: title,
         title_en: title,
-        sort_order: sortOrder,
+        sort_order: sectionOrders[section]++,
         published: true
       }, { onConflict: 'project_id,asset_id,section' });
       if (error) throw error;
@@ -410,7 +422,7 @@
       const { error } = await client.from('project_media').delete().in('id', removedIds);
       if (error) throw error;
     }
-    const sectionOrders = { before: 0, process: 0, works: 0, video: 0 };
+    const sectionOrders = emptySectionOrders();
     const updates = rows.filter(row => row.dataset.removed !== 'true').map(row => {
       const section = row.querySelector('[data-field="section"]').value;
       const payload = {
@@ -426,7 +438,10 @@
     const results = await Promise.all(updates);
     const failed = results.find(result => result.error);
     if (failed) throw failed.error;
+    return sectionOrders;
   }
+
+  const parseProjectTools = value => [...new Set(value.split(/[,\n]/).map(tool => tool.trim()).filter(Boolean))];
 
   async function saveEdit(formData) {
     const kind = formData.get('kind');
@@ -444,6 +459,7 @@
       const payload = {
         name_ua: formData.get('name_ua').trim(), name_en: formData.get('name_en').trim(),
         description_ua: formData.get('description_ua').trim(), description_en: formData.get('description_en').trim(),
+        tools: parseProjectTools(formData.get('tools')),
         cover_asset_id: coverAssetId, published: formData.has('published'), featured: formData.has('featured')
       };
       if (!coverAssetId) throw new Error('Оберіть або завантажте обкладинку проєкту.');
@@ -462,11 +478,16 @@
       }
       const { error } = await request;
       if (error) throw error;
-      if (id) await saveProjectMediaChanges();
+      const sectionOrders = id ? await saveProjectMediaChanges() : emptySectionOrders();
       if (projectFiles.length) {
-        await addFilesToProject(projectId, projectFiles, payload.name_ua);
+        await addFilesToProject(projectId, projectFiles, payload.name_ua, sectionOrders);
       }
     } else {
+      const item = state.gallery.find(item => String(item.id) === id);
+      if (item?.gallery_type === 'video') {
+        await saveVideoPoster(item.asset_id, formData.get('video_poster'), formData.has('reset_video_poster'),
+          percent => { $('#save-edit').textContent = `Обкладинка: ${percent}%`; });
+      }
       const payload = {
         title_ua: formData.get('title_ua').trim(), title_en: formData.get('title_en').trim(),
         caption_ua: formData.get('caption_ua').trim(), caption_en: formData.get('caption_en').trim(),
@@ -518,6 +539,7 @@
     let url = $('#add-url').value.trim();
     const file = $('#add-file').files[0];
     const title = $('#add-title').value.trim();
+    const poster = form.elements.video_poster?.files[0];
     const categories = new FormData(form).getAll('categories');
     if (!file && !url) throw new Error('Оберіть файл з комп\'ютера або вставте готове посилання.');
     let asset;
@@ -535,6 +557,9 @@
       if (result.error) throw result.error;
       asset = result.data;
     }
+    if (type === 'video') await saveVideoPoster(asset.id, poster, false, percent => {
+      $('#upload-status').textContent = `Обкладинка: ${percent}%`;
+    });
     const maxOrder = Math.max(-1, ...state.gallery.filter(x => x.gallery_type === type).map(x => x.sort_order));
     const { error } = await client.from('gallery_items').upsert({
       asset_id: asset.id, gallery_type: type, title_ua: title, title_en: title,
@@ -590,6 +615,11 @@
   });
   function setAddFileType(type) {
     const input = $('#add-file');
+    const posterField = $('#add-video-poster');
+    posterField.hidden = type !== 'video';
+    if (type === 'video') {
+      if (!posterField.firstElementChild) posterField.innerHTML = videoPosterField();
+    } else posterField.replaceChildren();
     input.accept = type === 'video' ? 'video/*' : 'image/*';
     if (input.files[0] && !input.files[0].type.startsWith(input.accept.slice(0, -1))) input.value = '';
   }
@@ -597,9 +627,16 @@
     $('#add-category-options').innerHTML = categoryOptions(event.target.value);
     setAddFileType(event.target.value);
   });
+  $('#list-order').addEventListener('change', event => {
+    state.listOrder = event.target.value;
+    render();
+  });
   document.addEventListener('change', event => {
     const input = event.target;
-    if (input.matches('[data-publish-pending]')) {
+    if (input.matches('[data-section-pending]')) {
+      const picker = input.closest('form').elements.project_files;
+      pendingFiles.get(picker)[Number(input.dataset.sectionPending)].section = input.value;
+    } else if (input.matches('[data-publish-pending]')) {
       const picker = input.closest('form').elements.project_files;
       pendingFiles.get(picker)[Number(input.dataset.publishPending)].addToGallery = input.checked;
     } else if (input.matches('[data-dropzone] input[type="file"]') && input.files.length) {
