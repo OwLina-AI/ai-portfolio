@@ -7,6 +7,36 @@ const FORMSPREE_ENDPOINT='https://formspree.io/f/xbdveazg';
 const showAllText=lang==='en'?'Show all':'Показати всі';
 function localized(row,field){return row?.[`${field}_${lang}`]||row?.[`${field}_ua`]||row?.[`${field}_en`]||''}
 function featuredOrder(a,b){return (a.featured_order??a.sort_order??9999)-(b.featured_order??b.sort_order??9999)}
+function escapeHtml(value){
+  return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+}
+function photoDescription(value,asset){
+  const text=String(value||'').replace(/\s+/g,' ').trim();
+  if(!text)return '';
+  const file=String(asset?.original_filename||'').trim().toLowerCase();
+  const technical=text.toLowerCase();
+  if(file&&[file,file.replace(/\.(?:jpe?g|png|webp|avif|tiff?|heic|gif)$/i,'')].some(name=>technical===name||technical.endsWith(' — '+name)))return '';
+  if(/\.(?:jpe?g|png|webp|avif|tiff?|heic|gif)(?:$|[\s?#])/i.test(text))return '';
+  if(/^(?:img|dsc|pxl|screenshot|frame)[ _-]*\d/i.test(text)||/^[\da-f_-]{12,}$/i.test(text))return '';
+  if(/^(?:(?:ai[- ]?)?(?:static creatives?|visuals?|images?|фото|зображення)|original photo|client reference|storyboard|кадр|референс|оригінальне фото)(?:\s*[#№-]?\s*\d+)?[.!]?$/i.test(text))return '';
+  return text;
+}
+function photoAlt(asset,item,related,context){
+  const languages=lang==='en'?['en','ua']:['ua','en'];
+  for(const locale of languages){
+    for(const description of [asset?.['alt_'+locale],item?.['caption_'+locale],related?.['caption_'+locale],item?.['title_'+locale],related?.['title_'+locale]]){
+      const clean=photoDescription(description,asset);
+      if(clean)return clean;
+    }
+  }
+  return context;
+}
+function projectPhotoContext(name,section){
+  const labels=lang==='en'
+    ? {before:'Source image for',process:'Process image for',works:'Portfolio image from',cover:'Cover image for'}
+    : {before:'Вихідне фото проєкту',process:'Проміжний кадр проєкту',works:'Кадр з проєкту',cover:'Обкладинка проєкту'};
+  return labels[section]+' «'+name+'»';
+}
 function galleryDisplayText(item,asset,projectMedia){
   if(!projectMedia)return item;
   const rawNames=[asset.original_filename,...[asset.alt_ua,asset.alt_en]
@@ -37,10 +67,13 @@ async function loadSupabasePortfolio(){
   const assets=new Map((assetsResult.data||[]).map(asset=>[asset.id,asset]));
   const media=(mediaResult.data||[]).filter(item=>assets.has(item.asset_id));
   const gallery=(galleryResult.data||[]).filter(item=>assets.has(item.asset_id));
-  const imageItem=(item)=>{
+  const imageItem=(item,project,related)=>{
     const asset=assets.get(item.asset_id);
     const caption=localized(item,'caption')||localized(item,'title')||localized(asset,'alt')||'AI static creative';
-    return {src:asset.source_url,alt:localized(asset,'alt')||caption,caption,cats:item.categories||[]};
+    const category=DATA.staticCategories.find(option=>(item.categories||[]).includes(option.id));
+    const context=project?projectPhotoContext(localized(project,'name'),(related||item).section||'works')
+      :(lang==='en'?'Portfolio image':'Фото з портфоліо')+(category?': '+category[lang]:' OwLina AI Studio');
+    return {src:asset.source_url,alt:photoAlt(asset,item,related,context),caption,cats:item.categories||[]};
   };
   const videoItem=(item)=>{
     const asset=assets.get(item.asset_id);
@@ -49,7 +82,7 @@ async function loadSupabasePortfolio(){
   const remoteProjects=(projectsResult.data||[]).map(project=>{
     const parts=media.filter(item=>item.project_id===project.id);
     const cover=assets.get(project.cover_asset_id);
-    const images=(section)=>parts.filter(item=>item.section===section&&assets.get(item.asset_id)?.media_type==='image').map(imageItem);
+    const images=(section)=>parts.filter(item=>item.section===section&&assets.get(item.asset_id)?.media_type==='image').map(item=>imageItem(item,project));
     const projectVideos=parts.filter(item=>item.section==='video'&&assets.get(item.asset_id)?.media_type==='video').map(videoItem);
     const works=images('works');
     return {
@@ -57,6 +90,7 @@ async function loadSupabasePortfolio(){
       name:localized(project,'name'),
       desc:{ua:project.description_ua||'',en:project.description_en||project.description_ua||''},
       card:cover?.source_url||works[0]?.src||'',
+      cardAlt:cover?photoAlt(cover,parts.find(item=>item.asset_id===cover.id),null,projectPhotoContext(localized(project,'name'),'cover')):works[0]?.alt,
       tools:(project.tools||[]).map(tool=>String(tool).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')),
       niches:project.niches||[],
       featured:!!project.featured,
@@ -102,7 +136,10 @@ async function loadSupabasePortfolio(){
   return {
     ...DATA,
     projects:remoteProjects,
-    staticLibrary:staticRows.map(imageItem),
+    staticLibrary:staticRows.map(item=>{
+      const linked=productionMediaByAsset.get(item.asset_id+':static');
+      return imageItem(item,publishedProjects.get(linked?.project_id),linked);
+    }),
     staticFeatured:staticRows.filter(item=>item.featured).sort(featuredOrder).map(item=>assets.get(item.asset_id).source_url),
     videos:videoRows.map(videoItem)
   };
@@ -127,7 +164,8 @@ function mediaFigure(item,extra=''){
   const cats=item.cats||[item.cat||catFor(item)];
   const caption=captionForItem(item);
   const preview=cloudinaryImage(item.src,760);
-  return `<figure class="shot ${extra}" data-cats="${cats.join(',')}" data-src="${item.src}" data-alt="${item.alt||caption}"><img loading="lazy" decoding="async" src="${preview}" alt="${item.alt||caption}"><figcaption>${caption}</figcaption></figure>`
+  const alt=escapeHtml(photoDescription(item.alt)||photoDescription(caption)||(lang==='en'?'Portfolio image':'Фото з портфоліо'));
+  return `<figure class="shot ${extra}" data-cats="${escapeHtml(cats.join(','))}" data-src="${escapeHtml(item.src)}" data-alt="${alt}"><img loading="lazy" decoding="async" src="${escapeHtml(preview)}" alt="${alt}"><figcaption>${escapeHtml(caption)}</figcaption></figure>`
 }
 function cloudinaryImage(src,w=900){
   if(!src||!src.includes('res.cloudinary.com')||!src.includes('/image/upload/'))return src;
@@ -143,7 +181,10 @@ function projectPage(){
 }
 function card(p,catalog=false){
   const href=(catalog?'':projectPage())+'#'+encodeURIComponent(p.id);
-  return `<a class="project-card" href="${href}"><figure><img loading="lazy" decoding="async" src="${cloudinaryImage(p.card,640)}" alt=""></figure><div class="project-card-body"><h3>${p.name}</h3><p>${short(p.desc[lang])}</p>${catalog?'':`<div class="pill-row">${p.tools.slice(0,3).map(x=>`<span class="pill">${x}</span>`).join('')}</div>`}</div></a>`
+  const images=[...(p.works||[]),...(p.before||[]),...(p.process||[])];
+  const alt=p.cardAlt||photoDescription(images.find(item=>item.src===p.card)?.alt)||projectPhotoContext(p.name,'cover');
+  const cover=p.card?`<figure><img loading="lazy" decoding="async" src="${escapeHtml(cloudinaryImage(p.card,640))}" alt="${escapeHtml(alt)}"></figure>`:'';
+  return `<a class="project-card" href="${href}">${cover}<div class="project-card-body"><h3>${p.name}</h3><p>${short(p.desc[lang])}</p>${catalog?'':`<div class="pill-row">${p.tools.slice(0,3).map(x=>`<span class="pill">${x}</span>`).join('')}</div>`}</div></a>`
 }
 function posterFor(src){
   if(!src||!src.includes('res.cloudinary.com')||!src.includes('/video/upload/'))return '';
