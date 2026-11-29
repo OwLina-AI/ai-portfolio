@@ -171,6 +171,9 @@ function cloudinaryImage(src,w=900){
   if(!src||!src.includes('res.cloudinary.com')||!src.includes('/image/upload/'))return src;
   return src.replace('/image/upload/',`/image/upload/f_auto,q_auto,c_limit,w_${w}/`);
 }
+function lightboxImage(src){
+  return src.replace(/^(https:\/\/res\.cloudinary\.com\/[^/?#]+\/image\/upload\/)(?!f_auto,q_auto\/)/i,'$1f_auto,q_auto/');
+}
 function cloudinaryVideo(src,w=720){
   if(!src||!src.includes('res.cloudinary.com')||!src.includes('/video/upload/'))return src;
   return src.replace('/video/upload/',`/video/upload/q_auto,c_limit,w_${w}/`);
@@ -430,7 +433,7 @@ function isVisible(el){return getComputedStyle(el).display!=='none'&&!!(el.offse
 function collect(scope=document){lbItems=$$('.shot',scope).filter(isVisible).map(el=>({src:el.dataset.src,alt:el.dataset.alt}))}
 function apply(){const im=$('#lb-img'),vp=$('.lightbox-viewport');if(im)im.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`;vp?.classList.toggle('can-pan',scale>1);if(scale===1)vp?.classList.remove('is-panning')}
 function resetLbView(){scale=1;tx=0;ty=0;drag=false;dragPointer=null;apply()}
-function showLbItem(){resetLbView();const im=$('#lb-img');if(!im||!lbItems.length)return;im.draggable=false;im.src=lbItems[lbIndex].src;im.alt=lbItems[lbIndex].alt;$('.lightbox').classList.add('open');apply()}
+function showLbItem(){resetLbView();const im=$('#lb-img');if(!im||!lbItems.length)return;im.draggable=false;im.src=lightboxImage(lbItems[lbIndex].src);im.alt=lbItems[lbIndex].alt;$('.lightbox').classList.add('open');apply()}
 function openLbFromShot(sh){const scope=sh.closest('.mini-gallery,.masonry,#static-gallery')||document;collect(scope);lbIndex=Math.max(0,lbItems.findIndex(x=>x.src===sh.dataset.src));showLbItem()}
 function closeLightbox(){const lb=$('.lightbox');const im=$('#lb-img');resetLbView();if(im){im.removeAttribute('src');im.alt=''}lb?.classList.remove('open')}
 function stopLb(e){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation()}
