@@ -165,6 +165,13 @@ button.disc{appearance:none}
 .packed-grid .video-card video,#motion-grid.packed-grid .video-card video{
   width:100%;height:auto;max-height:none;aspect-ratio:auto var(--video-ratio,9/16);object-fit:contain;
 }
+.video-preview{position:relative}
+.video-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:none}
+.video-preview .video-preview-play{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.video-preview-play::before{content:"";display:block;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.65)}
+.video-preview-play::after{content:"";position:absolute;border-left:11px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
+.video-preview img[hidden],.video-preview img[hidden]+.video-preview-play{display:none}
+.video-preview:hover img,.video-preview:hover .video-preview-play,.video-preview:focus-within img,.video-preview:focus-within .video-preview-play{opacity:0}
 @media(max-width:900px){
   .packed-grid,#static-gallery.static-preview.packed-grid{--packed-columns:3}
   .project-catalog-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
