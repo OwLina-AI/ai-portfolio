@@ -18,7 +18,7 @@
   const titles = { projects: 'Проєкти', static: 'AI Static Creatives', video: 'AI Video', media: 'Медіатека' };
   const featuredLabels = { projects: 'На головній', static: 'На головній', video: 'На головній' };
   const projectToolPresets = [
-    'GPT Image 2', 'GPT Image 5', 'Nano Banana Pro', 'Nano Banana 2.1',
+    'GPT Image 2.5', 'GPT Image 2.6', 'Nano Banana Pro', 'Nano Banana 2.1',
     'Seedream 5.0', 'Seedream 5.5', 'Seedance 2.0', 'Seedance 2.5',
     'Kling', 'Photoshop', 'Canva'
   ];
