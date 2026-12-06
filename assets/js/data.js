@@ -1329,6 +1329,11 @@ window.OWLINA_DATA = {
       "en": "Fashion / Lingerie"
     },
     {
+      "id": "editorial",
+      "ua": "Editorial / редакційні",
+      "en": "Editorial"
+    },
+    {
       "id": "jewelry",
       "ua": "Ювелірка",
       "en": "Jewelry"
