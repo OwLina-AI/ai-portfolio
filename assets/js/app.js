@@ -1,11 +1,52 @@
 
+const projectTitles={
+  "shelly": {
+    "ua": "AI-фото крему для рук і нігтів - Shelly Professional",
+    "en": "AI Product Photos for a Hand and Nail Cream - Shelly Professional"
+  },
+  "amelie": {
+    "ua": "AI-відеокампанія для прикрас ручної роботи - Amelie Accessories",
+    "en": "AI Video Campaign for Handmade Jewelry - Amelie Accessories"
+  },
+  "armani": {
+    "ua": "AI-реклама парфумів з одного фото продукту - Giorgio Armani Sì (концепт)",
+    "en": "AI Perfume Ad Video from One Product Photo - Giorgio Armani Sì (spec)"
+  },
+  "blink": {
+    "ua": "AI-відео з CGI-інгредієнтами для крему для повік - BlinkBetter",
+    "en": "AI Video with CGI Ingredients for an Eyelid Cream - BlinkBetter"
+  },
+  "velour": {
+    "ua": "Одне AI-фото перетворилося на fashion-відео - Velour Store",
+    "en": "One AI Photo Turned into a Fashion Video - Velour Store"
+  },
+  "armona": {
+    "ua": "Студійні AI-рендери з виробничих фото для меблевого бренду - Armona",
+    "en": "AI Studio Renders from Production Photos for a Furniture Brand - Armona"
+  },
+  "weleda": {
+    "ua": "AI-візуали для запуску продукту натуральної косметики - Weleda (концепт)",
+    "en": "AI Launch Visuals for a Natural Cosmetics Product - Weleda (spec)"
+  },
+  "woodnest": {
+    "ua": "AI-фото карнизів і настінних полиць - Woodnest Store",
+    "en": "AI Product Photos for Curtain Rods and Wall Shelves - Woodnest Store"
+  }
+};
 let DATA=window.OWLINA_DATA;
+function projectPath(id){
+  const slug=window.OWLINA_PATHS?.[id];
+  if(typeof slug==='string')return (lang==='en'?'/en':'')+'/projects/'+slug+'.html';
+}
+function projectName(project){
+  return projectTitles[project.id]?.[lang]||localized(project,'name');
+}
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const lang=document.documentElement.lang.startsWith('en')?'en':'ua';
 const FORMSPREE_ENDPOINT='https://formspree.io/f/xbdveazg';
 const showAllText=lang==='en'?'Show all':'Показати всі';
-function localized(row,field){return row?.[`${field}_${lang}`]||row?.[`${field}_ua`]||row?.[`${field}_en`]||''}
+function localized(row,field){const value=row?.[`${field}_${lang}`]||row?.[`${field}_ua`]||row?.[`${field}_en`]||'';return lang==='ua'?value.replaceAll('—','-'):value}
 function featuredOrder(a,b){return (a.featured_order??a.sort_order??9999)-(b.featured_order??b.sort_order??9999)}
 function escapeHtml(value){
   return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -64,16 +105,27 @@ async function loadSupabasePortfolio(){
   ]);
   const failed=[projectsResult,assetsResult,mediaResult,galleryResult].find(result=>result.error);
   if(failed)throw failed.error;
-  const assets=new Map((assetsResult.data||[]).map(asset=>[asset.id,asset]));
+  return buildPortfolio(projectsResult,assetsResult,mediaResult,galleryResult);
+}
+function buildPortfolio(projectsResult,assetsResult,mediaResult,galleryResult){
+  const assets=new Map((assetsResult.data||[]).map(asset=>[
+    asset.id,
+    {...asset,source_url:asset.source_url.replace(/^assets\//,'/assets/')}
+  ]));
   const media=(mediaResult.data||[]).filter(item=>assets.has(item.asset_id));
   const gallery=(galleryResult.data||[]).filter(item=>assets.has(item.asset_id));
   const imageItem=(item,project,related)=>{
     const asset=assets.get(item.asset_id);
     const caption=localized(item,'caption')||localized(item,'title')||localized(asset,'alt')||'AI static creative';
-    const category=DATA.staticCategories.find(option=>(item.categories||[]).includes(option.id));
-    const context=project?projectPhotoContext(localized(project,'name'),(related||item).section||'works')
+    const tags=item.categories||[];
+    const category=DATA.staticCategories.find(option=>tags.includes(option.id)&&option.id!=='product')
+      ||DATA.staticCategories.find(option=>tags.includes(option.id));
+    const context=project?projectPhotoContext(projectName(project),(related||item).section||'works')
       :(lang==='en'?'Portfolio image':'Фото з портфоліо')+(category?': '+category[lang]:' OwLina AI Studio');
-    return {src:asset.source_url,displayAlt:photoAlt(asset,item,related,context),caption,cats:item.categories||[]};
+    const detail=photoAlt(asset,item,related,context);
+    const subject=project?projectName(project):category?.[lang];
+    const displayAlt=subject&&!detail.includes(subject)?detail+' · '+subject:detail;
+    return {src:asset.source_url,displayAlt,caption,cats:item.categories||[]};
   };
   const videoItem=(item)=>{
     const asset=assets.get(item.asset_id);
@@ -87,10 +139,10 @@ async function loadSupabasePortfolio(){
     const works=images('works');
     return {
       id:project.id,
-      name:localized(project,'name'),
-      desc:{ua:project.description_ua||'',en:project.description_en||project.description_ua||''},
+      name:projectName(project),
+      desc:{ua:(project.description_ua||'').replaceAll('—','-'),en:project.description_en||project.description_ua||''},
       card:cover?.source_url||works[0]?.src||'',
-      cardAlt:cover?photoAlt(cover,parts.find(item=>item.asset_id===cover.id),null,projectPhotoContext(localized(project,'name'),'cover')):works[0]?.displayAlt,
+      cardAlt:cover?photoAlt(cover,parts.find(item=>item.asset_id===cover.id),null,projectPhotoContext(projectName(project),'cover')):works[0]?.displayAlt,
       tools:(project.tools||[]).map(tool=>String(tool).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')),
       niches:project.niches||[],
       featured:!!project.featured,
@@ -183,12 +235,12 @@ function projectPage(){
   return prefix+(lang==='en'?'projects-en.html':'projects.html');
 }
 function card(p,catalog=false){
-  const href=(catalog?'':projectPage())+'#'+encodeURIComponent(p.id);
+  const href=projectPath(p.id)||(catalog?'':projectPage())+'#'+encodeURIComponent(p.id);
   const images=[...(p.works||[]),...(p.before||[]),...(p.process||[])];
   const coverItem=images.find(item=>item.src===p.card);
   const alt=p.cardAlt||coverItem?.displayAlt||photoDescription(coverItem?.title)||photoDescription(coverItem?.caption)||projectPhotoContext(p.name,'cover');
   const cover=p.card?`<figure><img loading="lazy" decoding="async" src="${escapeHtml(cloudinaryImage(p.card,640))}" alt="${escapeHtml(alt)}"></figure>`:'';
-  return `<a class="project-card" href="${href}">${cover}<div class="project-card-body"><h3>${p.name}</h3><p>${short(p.desc[lang])}</p>${catalog?'':`<div class="pill-row">${p.tools.slice(0,3).map(x=>`<span class="pill">${x}</span>`).join('')}</div>`}</div></a>`
+  return `<a class="project-card" href="${href}">${cover}<div class="project-card-body"><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(short(p.desc[lang]))}</p>${catalog?'':`<div class="pill-row">${p.tools.slice(0,3).map(x=>`<span class="pill">${x}</span>`).join('')}</div>`}</div></a>`
 }
 function posterFor(src){
   if(!src||!src.includes('res.cloudinary.com')||!src.includes('/video/upload/'))return '';
@@ -299,11 +351,19 @@ function renderHome(){
   const featuredVideos=selectedVideos.length?selectedVideos:featuredNames.map(name=>DATA.videos.find(v=>v.title===name)).filter(Boolean);
   const mv=$('#motion-grid'); if(mv){mv.innerHTML=featuredVideos.map(videoCard).join('');packGrid(mv)}
 }
+function caseMarkup(p){
+  const before=[...(p.before||[]),...(p.process||[])];
+  const description=escapeHtml(p.desc[lang]).replace(/https:\/\/www\.magcloud\.com\/browse\/issue\/\d+/g,
+    url=>'<a href="'+url+'" target="_blank" rel="noopener">MagCloud ↗</a>');
+  return `<article class="case" id="${escapeHtml(p.id)}"><h1>${escapeHtml(p.name)}</h1><div class="case-layout"><div class="case-top"><aside class="case-aside"><p class="case-copy">${description}</p><div class="pill-row">${p.tools.map(x=>`<span class="pill">${x}</span>`).join('')}</div></aside>${before.length?`<div class="case-before"><h3>${lang==='en'?'Before / process':'До / процес'}</h3><div class="mini-gallery">${before.map(x=>mediaFigure(x)).join('')}</div></div>`:''}</div><div><h3>AI Production</h3><div class="masonry">${(p.works||[]).map(x=>mediaFigure(x)).join('')}</div>${p.videos&&p.videos.length?`<h3>${lang==='en'?'Video':'Відео'}</h3><div class="video-grid">${p.videos.map(videoCard).join('')}</div>`:''}</div></div></article>`
+}
 function renderProjects(navigate=false){
   const catalog=$('#project-catalog');
   const detail=$('#project-detail');
   if(!catalog||!detail)return;
   const hash=location.hash.slice(1);
+  const path=projectPath(hash);
+  if(path){location.replace(path);return}
   const p=DATA.projects.find(project=>encodeURIComponent(project.id)===hash);
   catalog.hidden=Boolean(p);
   detail.hidden=!p;
@@ -316,8 +376,7 @@ function renderProjects(navigate=false){
   }
   const list=$('#case-list');
   const opening=list.firstElementChild?.id!==p.id;
-  const before=[...(p.before||[]),...(p.process||[])];
-  list.innerHTML=`<article class="case" id="${p.id}"><h1>${p.name}</h1><div class="case-layout"><div class="case-top"><aside class="case-aside"><p class="case-copy">${p.desc[lang]}</p><div class="pill-row">${p.tools.map(x=>`<span class="pill">${x}</span>`).join('')}</div></aside>${before.length?`<div class="case-before"><h3>${lang==='en'?'Before / process':'До / процес'}</h3><div class="mini-gallery">${before.map(x=>mediaFigure(x)).join('')}</div></div>`:''}</div><div><h3>AI Production</h3><div class="masonry">${(p.works||[]).map(x=>mediaFigure(x)).join('')}</div>${p.videos&&p.videos.length?`<h3>${lang==='en'?'Video':'Відео'}</h3><div class="video-grid">${p.videos.map(videoCard).join('')}</div>`:''}</div></div></article>`
+  list.innerHTML=caseMarkup(p)
   if(opening||navigate)requestAnimationFrame(()=>{const back=$('.project-back');if(navigate)back.focus({preventScroll:true});scrollToProject(back)});
   $$('.mini-gallery,.masonry,.video-grid',detail).forEach(packGrid);
 }
@@ -341,14 +400,26 @@ function videoCard(v){
     ${posterAttr?`<img loading="lazy" decoding="async" src="${posterAttr}" alt="${title}"><span class="video-preview-play" aria-hidden="true"></span>`:''}</div><h3>${title}</h3></article>`
 }
 function renderPortfolio(){renderHome();renderProjects();renderVideosPage()}
+if(typeof module!=='undefined' && module.exports){
+  module.exports={buildPortfolio,card,caseMarkup,mediaFigure};
+}else{
 document.addEventListener('error',e=>{if(e.target.matches?.('.video-preview img'))e.target.hidden=true},true);
-renderPortfolio();
-window.addEventListener('hashchange',()=>renderProjects(true));
-loadSupabasePortfolio().then(remote=>{
-  if(!remote)return;
-  DATA=remote;
-  renderPortfolio();
-}).catch(error=>console.warn('OwLina portfolio fallback is active:',error.message));
+const standalone=$('#project-detail')&&!$('#project-catalog');
+if(standalone){
+  $$('.mini-gallery,.masonry,.video-grid').forEach(packGrid);
+}else{
+  renderStatic();
+  renderVideosPage();
+  if(location.hash&&projectPath(location.hash.slice(1)))renderProjects();
+  window.addEventListener('hashchange',()=>renderProjects(true));
+  loadSupabasePortfolio().then(remote=>{
+    if(!remote)return;
+    DATA=remote;
+    const counter=$('#project-count');
+    if(counter)counter.textContent=DATA.projects.length;
+    renderPortfolio();
+  }).catch(error=>console.warn('OwLina portfolio fallback is active:',error.message));
+}
 document.addEventListener('click',e=>{
   const projectFilter=e.target.closest('[data-project-niche]');
   if(projectFilter){
@@ -528,4 +599,6 @@ if(matchMedia('(pointer:fine)').matches&&!matchMedia('(prefers-reduced-motion: r
   });
   document.addEventListener('mouseleave',()=>{glow.style.opacity='0'});
   document.addEventListener('mouseenter',()=>{glow.style.opacity='1'});
+}
+
 }

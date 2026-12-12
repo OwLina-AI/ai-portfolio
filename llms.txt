@@ -1,17 +1,42 @@
 # OwLina AI Studio
 
-OwLina AI Studio is an AI production brand by Alina, AI producer and creative director.
+> AI production studio by Alina (Odesa, Ukraine). Advertising product photography, AI video, CGI visuals, AI avatars and AI influencer content for brands, without a physical shoot. Works with Ukrainian and international clients in English and Ukrainian.
 
-The site presents AI product photography, advertising creatives, AI video, CGI visuals, fashion and beauty campaigns, jewelry visuals, furniture renders, e-commerce content, social media creatives, AI avatar content, and AI influencer content.
+## Services and prices (USD)
+- AI product photography: 1 photo $10, 10 photos $90, 15 photos $120, 20 photos $150
+- AI ad video (brand, product or service ad, influencer-style content, CGI): 10 sec from $100, 15 sec from $140, 30 sec from $250; packs of 3 and 5 available
+- AI avatar with voice (talking head): 1 video up to 30 sec $100, Avatar Pack 3 videos $250
+- AI influencer for your brand: on request
+- Content Pack: 3 photos + 1 video up to 15 sec for one task, $150
 
-OwLina AI Studio works with different niches and adapts the visual style to the specific brand, product, and goal. The production is focused on advertising, e-commerce, social media, and launch content without a physical shoot.
+## Niches
+Beauty and cosmetics, fashion and lingerie, jewelry, furniture and interiors, food and drink, e-commerce, seasonal campaigns.
 
-Key pages:
-- Home: https://owlinaai.com/index.html
-- Ukrainian home: https://owlinaai.com/
-- English home: https://owlinaai.com/en/
-- Projects: https://owlinaai.com/projects.html
-- Static AI creatives: https://owlinaai.com/static.html
-- AI video: https://owlinaai.com/videos.html
+## Case studies
+- [Holiday AI product visuals for a cosmetics brand - Milky Dream](https://owlinaai.com/en/projects/holiday-ai-product-visuals-for-a-cosmetics-brand-milky-dream.html)
+- [AI Mascara Photos Through Wet Glass – Unico](https://owlinaai.com/en/projects/ai-mascara-photos-through-wet-glass-unico.html)
+- [AI Product Photos for a Hand and Nail Cream - Shelly Professional](https://owlinaai.com/en/projects/ai-product-photos-for-a-hand-and-nail-cream-shelly-professional.html)
+- [AI Video Campaign for Handmade Jewelry - Amelie Accessories](https://owlinaai.com/en/projects/ai-video-campaign-for-handmade-jewelry-amelie-accessories.html)
+- [AI Perfume Ad Video from One Product Photo - Giorgio Armani Sì (spec)](https://owlinaai.com/en/projects/ai-perfume-ad-video-from-one-product-photo-giorgio-armani-si-spec.html)
+- [AI Video with CGI Ingredients for an Eyelid Cream - BlinkBetter](https://owlinaai.com/en/projects/ai-video-with-cgi-ingredients-for-an-eyelid-cream-blinkbetter.html)
+- [One AI Photo Turned into a Fashion Video - Velour Store](https://owlinaai.com/en/projects/one-ai-photo-turned-into-a-fashion-video-velour-store.html)
+- [Floor Plan to Interior: Visualisation & Video](https://owlinaai.com/en/projects/floor-plan-to-interior-visualisation-video.html)
+- [AI Studio Renders from Production Photos for a Furniture Brand - Armona](https://owlinaai.com/en/projects/ai-studio-renders-from-production-photos-for-a-furniture-brand-armona.html)
+- [AI Launch Visuals for a Natural Cosmetics Product - Weleda (spec)](https://owlinaai.com/en/projects/ai-launch-visuals-for-a-natural-cosmetics-product-weleda-spec.html)
+- [AI Product Photos for Curtain Rods and Wall Shelves - Woodnest Store](https://owlinaai.com/en/projects/ai-product-photos-for-curtain-rods-and-wall-shelves-woodnest-store.html)
+- [AI Lookbook for a Clothing Brand with Motion Graphics](https://owlinaai.com/en/projects/ai-lookbook-for-a-clothing-brand-with-motion-graphics.html)
+- [Fashion Lookbook for a Bag Brand – Remnova](https://owlinaai.com/en/projects/fashion-lookbook-for-a-bag-brand-remnova.html)
+- [AI Perfume Photos with Glow and Blur – Sister's of Aroma](https://owlinaai.com/en/projects/ai-perfume-photos-with-glow-and-blur-sister-s-of-aroma.html)
+- [Halloween Fashion Shoot of a Coat for a Clothing Brand – Lemanta](https://owlinaai.com/en/projects/halloween-fashion-shoot-of-a-coat-for-a-clothing-brand-lemanta.html)
+- [AI Fashion Editorial - Magazine Cover for ALAÏS](https://owlinaai.com/en/projects/ai-fashion-editorial-magazine-cover-for-alais.html)
 
-Contact: owlinaai@gmail.com, https://t.me/OwLinaAI, https://www.instagram.com/owlinaai
+## Pages
+- [English home](https://owlinaai.com/en/)
+- [Ukrainian home](https://owlinaai.com/)
+- [All projects, English](https://owlinaai.com/projects-en.html)
+- [AI video, English](https://owlinaai.com/videos-en.html)
+
+## Contact
+- Email: owlinaai@gmail.com
+- Telegram: https://t.me/OwLinaAI
+- Instagram: https://www.instagram.com/owlinaai

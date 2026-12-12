@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "cd .. && node tools/build.cjs"
+  },
+  "dependencies": {
+    "cheerio": "1.2.0"
+  }
+}
